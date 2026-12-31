@@ -2,7 +2,7 @@
 
 ![average time between commits](docs/pace-all.svg) ![average time between the last 10 commits](docs/pace-10.svg)
 
-2D top-down GTA that spent its animation budget on whether a deuteranope can identify your car.
+A 2D top-down game about borrowing cars, extremely unaffiliated with Grand Theft Auto, Rockstar Games or Take-Two Interactive. They have puddles. We have a colour-blind witness who thinks your car is yellow.
 
 ![a purple sedan under low-pressure sodium, seven witnesses, all of them saying gray](docs/gray.png)
 
@@ -54,6 +54,10 @@ Abridged. The remaining 1,999,984 are available on request and are worse.
 16. I do not know if it is fun. I have only played it through scripts and screenshots. Please tell someone if it is.
 
 More confessions, with dates, in [DEVLOG.md](DEVLOG.md).
+
+## legal, sort of
+
+Not affiliated with, endorsed by, or known to Rockstar Games, Take-Two Interactive or Bay 12 Games. Grand Theft Auto and Dwarf Fortress belong to their respective owners. No code, art, maps, music or puddles were taken from either. Any resemblance to a multi-billion dollar franchise is, frankly, flattering to us.
 
 ## license
 

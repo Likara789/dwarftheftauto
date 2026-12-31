@@ -1,6 +1,6 @@
 # dwarf theft auto
 
-GTA with Dwarf Fortress brain damage. Rust. The sim runs alone; the renderer (`vampire`) only gets `&World`.
+Car crime with an unhealthy level of detail. Rust. The sim runs alone; the renderer (`vampire`) only gets `&World`.
 
     cargo run --release -p vampire            play (args: seed, start hour)
     cargo run --release -p headless -- 3 1    three days, seed 1, nobody watching
