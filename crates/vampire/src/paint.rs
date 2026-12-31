@@ -239,7 +239,8 @@ fn eye(w: &World, k: &Look, f: &mut Frame, who: usize) {
     let (pw, ph) = (512.0, 120.0);
     let (x, y) = (k.screen.x - pw - 16.0, k.screen.y - ph - 40.0);
     f.ui(x - 2.0, y - 2.0, pw + 4.0, ph + 4.0, [0.4, 1.0, 0.9, 0.5]);
-    f.ui(x, y, pw, ph * 0.5, [0.01, 0.012, 0.02, 1.0]);
+    let s = w.sun();
+    f.ui(x, y, pw, ph * 0.5, [0.01 + 0.3 * s, 0.012 + 0.5 * s, 0.02 + 0.8 * s, 1.0]);
     f.ui(x, y + ph * 0.5, pw, ph * 0.5, [0.02, 0.02, 0.02, 1.0]);
     let cw = pw / strip.len() as f32;
     for (i, r) in strip.iter().enumerate() {

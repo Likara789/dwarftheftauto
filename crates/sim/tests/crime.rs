@@ -35,3 +35,23 @@ fn car_drives() {
     println!("4s flat out: {:.0}m, {:.0} km/h", w.cars[c].pos.dist(from), top * 3.6);
     assert!(top > 8.0);
 }
+
+/// Everyone who gets arrested must actually have been driving something stolen,
+/// and the same colour mistakes that make the game must keep happening.
+fn week(seed: u64) -> (usize, usize) {
+    let mut w = World::new(seed, false);
+    for _ in 0..DAY * 5 / 2 { w.step(Input::default()); }
+    let arrests: Vec<_> = (0..w.events.len()).filter(|&i| w.events[i].kind == Note::Arrest).collect();
+    for &a in &arrests { assert!(w.blame(a as u32).iter().any(|&e| w.events[e as usize].kind == Note::Theft), "arrest with no theft behind it"); }
+    let wrong = w.events.iter().filter(|e| e.kind == Note::Witness && e.what.contains("[it was")).count();
+    // parking bookkeeping: every parked car agrees with its spot
+    for (i, c) in w.cars.iter().enumerate() { if let Some(s) = c.spot { assert_eq!(w.map.spots[s].car, Some(i), "car {i} thinks it is parked in someone else's spot"); } }
+    (arrests.len(), wrong)
+}
+#[test]
+fn thieves_get_caught_and_witnesses_get_it_wrong() {
+    let r = std::thread::scope(|s| [1, 2, 3, 4].map(|n| s.spawn(move || week(n))).map(|t| t.join().unwrap()));
+    println!("(arrests, wrong colours) per seed: {r:?}");
+    assert!(r.iter().map(|x| x.0).sum::<usize>() > 0, "perfect criminals");
+    assert!(r.iter().all(|x| x.1 > 0), "perfect eyewitnesses");
+}

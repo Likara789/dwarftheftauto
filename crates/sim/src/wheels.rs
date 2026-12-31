@@ -112,7 +112,8 @@ impl World {
             let Some(who) = self.cars[c].driver else { continue };
             if Some(who) == self.player {
                 let car = &mut self.cars[c];
-                car.throttle = -input.y;
+                // a spun car takes a moment to restart
+                car.throttle = if car.hold > self.tick { 0.0 } else { -input.y };
                 car.steer = input.x;
                 car.slide = input.brake;
             } else if !self.cars[c].police {
@@ -128,6 +129,15 @@ impl World {
     }
 
     fn commute(&mut self, c: usize) {
+        if self.cars[c].flee {
+            let chased = self.units.iter().any(|u| matches!(u.duty, law::Duty::Chase { car, .. } if car == c));
+            if !chased { self.cars[c].flee = false; }
+            else if self.cars[c].way.len() <= 2 {
+                // no parallel parking during a police chase
+                let s = self.rng.below(self.map.spots.len());
+                if self.map.spots[s].car.is_none() { self.send(c, s); }
+            }
+        }
         if self.cars[c].way.is_empty() { self.park(c); return; }
         if self.cars[c].hold > self.tick { self.brake(c); return; }
         let cap = if self.cars[c].flee { 17.0 } else { 11.0 };

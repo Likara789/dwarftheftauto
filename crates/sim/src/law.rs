@@ -324,6 +324,18 @@ impl World {
                 if self.cars[car].hot.is_some() { self.cars[car].flee = true; } else { self.cars[car].hold = self.cars[car].hold.max(self.tick + 40); }
             } }
         }
+        // enough tailgating. nudge the back corner and let physics do the paperwork
+        if sees && foot.is_none() && d < 6.0 && self.cars[car].vel.len() > 5.0 && self.cars[car].flee | (self.cars[car].driver == self.player) && self.rng.chance(0.008) {
+            let side = if self.rng.chance(0.5) { 1.0 } else { -1.0 };
+            let q = &mut self.cars[car];
+            q.heading = wrap(q.heading + 1.3 * side);
+            q.vel = q.vel * 0.35;
+            q.dents += 2;
+            q.hold = self.tick + 90;
+            let (r, cop) = (self.cases[case].report, self.people[self.units[u].officer].name.clone());
+            let what = format!("Officer {cop} spins the {} {} out", self.cars[car].paint.name(), self.cars[car].body.name());
+            self.note(Note::Police, target, Some(r), what);
+        }
         let quarry = if foot.is_some() { 0.0 } else { self.cars[car].vel.len() };
         let (reach, slow) = if foot.is_some() { (4.5, 30.0) } else { (10.5, 2.0) };
         if sees && d < reach && quarry < slow { close += 1 } else { close = close.saturating_sub(1) }
