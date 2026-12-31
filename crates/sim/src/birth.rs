@@ -28,7 +28,7 @@ impl World {
                     next: 5 * HOUR + r.below(1800) as u64, dest: home, path: vec![],
                     shirt: *r.pick(CAR_PAINTS), skin: *r.pick(&[Paint::SkinA, Paint::SkinB, Paint::SkinC]),
                     drunk: 0.0, cash: r.range(20.0, 1500.0), crooked: r.f().powi(3), civic: r.range(0.1, 1.0),
-                    car: None, left_car: None, body: [1.0; 6], partner: None, friends: vec![], grudges: vec![],
+                    stash: None, car: None, left_car: None, body: [1.0; 6], partner: None, friends: vec![], grudges: vec![],
                     strikes: 0, why_late: None, jitter: v2(r.range(-0.6, 0.6), r.range(-0.6, 0.6)), until: 0, day_job: 0,
                 };
                 w.people.push(p);

@@ -365,6 +365,7 @@ impl World {
             let term = if me { 200 } else { 8 * HOUR + self.rng.below(48) as u64 * HOUR };
             let p = &mut self.people[who];
             p.act = Act::Jail;
+            p.stash = None;
             p.pos = v2(-50.0, -50.0);
             p.until = self.tick + term;
             p.why_late = Some(e);

@@ -26,6 +26,7 @@ pub struct Person {
     pub pos: V2, pub facing: f32, pub next: u64, pub dest: usize, pub path: Vec<V2>, pub jitter: V2,
     pub eyes: Eyes, pub shirt: Paint, pub skin: Paint, pub drunk: f32,
     pub cash: f32, pub crooked: f32, pub civic: f32,
+    /** a hot car cooling off on some quiet street */ pub stash: Option<usize>,
     pub car: Option<usize>, pub left_car: Option<usize>,
     pub body: [f32; 6],
     pub partner: Option<usize>, pub friends: Vec<usize>,
@@ -61,7 +62,15 @@ impl World {
                 Act::ToCar(spot) => if self.follow(i) { self.at_car(i, spot); },
                 Act::Prowl(car) => if self.follow(i) {
                     let near = self.cars[car].pos.dist(self.people[i].pos) < 5.0;
-                    if self.cars[car].driver.is_none() && near { self.steal(i, car); self.fence(i, car); } else { self.go(i, self.people[i].home); }
+                    if self.cars[car].driver.is_none() && near && self.people[i].stash == Some(car) && self.cars[car].hot.is_some() {
+                        self.people[i].stash = None;
+                        self.enter(i, car);
+                        self.fence(i, car);
+                    } else if self.people[i].stash.take().is_some() {
+                        let (n, pos) = (self.people[i].name.clone(), self.people[i].pos);
+                        self.note(Note::Theft, pos, self.people[i].why_late, format!("{n} comes back for a stolen car and somebody has taken it. The nerve"));
+                        self.go(i, self.people[i].home);
+                    } else if self.cars[car].driver.is_none() && near { self.steal(i, car); self.stash(i, car); } else { self.go(i, self.people[i].home); }
                 },
                 Act::Jail => if self.tick >= self.people[i].until { self.release(i); },
                 Act::Hospital => if self.tick >= self.people[i].until { self.heal(i); },
@@ -133,7 +142,13 @@ impl World {
             if until < trip + 900 { return self.go(i, j.at); }
         }
         let night = self.hour() < 4.5 || self.hour() > 21.5;
-        if night && crooked > 0.55 && cash < 200.0 && self.people[i].car.is_none() && self.rng.chance(0.25) && self.prowl(i) { return; }
+        if let (true, Some(c)) = (night && self.rng.chance(0.3), self.people[i].stash) {
+            // they go back to where they left it. whether it is still there is another matter
+            self.people[i].path = self.map.footpath(self.people[i].pos, self.cars[c].pos);
+            self.people[i].act = Act::Prowl(c);
+            return;
+        }
+        if night && self.people[i].stash.is_none() && crooked > 0.55 && cash < 200.0 && self.people[i].car.is_none() && self.rng.chance(0.25) && self.prowl(i) { return; }
         if until < 9 * HOUR {
             if here != home { return self.go(i, home); }
             self.people[i].next = self.tick + 900 + self.rng.below(900) as u64;
@@ -205,6 +220,15 @@ impl World {
         self.people[i].path = self.map.footpath(pos, self.cars[c].pos);
         self.people[i].act = Act::Prowl(c);
         true
+    }
+    /// Drive it across town and leave it there until nobody is looking.
+    fn stash(&mut self, i: usize, car: usize) {
+        let pos = self.cars[car].pos;
+        let far: Vec<usize> = (0..self.map.spots.len()).filter(|&s| self.map.spots[s].car.is_none() && self.map.spots[s].pos.dist(pos) > 180.0).collect();
+        let s = *self.rng.pick(&far);
+        self.people[i].stash = Some(car);
+        self.people[i].dest = self.people[i].home;
+        self.send(car, s);
     }
     fn fence(&mut self, i: usize, car: usize) {
         let shop = (0..self.map.buildings.len()).find(|&b| self.map.buildings[b].kind == Kind::ChopShop).unwrap();

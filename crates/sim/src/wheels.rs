@@ -84,7 +84,7 @@ impl World {
         c.vel = V2::default();
         self.leave(car);
         if self.cars[car].owner == who { self.people[who].left_car = Some(s); }
-        else if let Some(e) = self.cars[car].hot {
+        else if let (Some(e), None) = (self.cars[car].hot, self.people[who].stash) {
             // a stolen car reaches the body shop and stops being evidence
             let old = self.cars[car].paint;
             let new = *self.rng.pick(spectrum::CAR_PAINTS);
