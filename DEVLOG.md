@@ -13,7 +13,7 @@ GTA with Dwarf Fortress brain damage. Rust. The sim runs alone; the renderer (`v
 - No wanted level. Police know what was reported. `law.rs` may only read the truth inside `verdict` and at the scene of a chase.
 
 ## 30 dec, first slice (while someone was in the bath)
-Start 22:10.
+Start 22:10, finish 22:34.
 - District: 36 blocks, 144 lots, ~950 people with homes, jobs, shifts, body parts, grudges, some colour blind.
 - Witnesses render a 128-ray 1D retina. Sodium kills hue with no special case: one wavelength, adapted eye, done.
 - Reports merge into cases. Cops scan with the same eyes, and stop innocent people in the wrong gray car.
@@ -26,6 +26,8 @@ Start 22:10.
 - Headlight beams shine through buildings on screen (the sim does check line of sight).
 - An officer in a chase recognises the car itself once they have lit it up.
 - Officers never sleep, eat or go home. Accurate, but unintentional.
+- NPC thieves almost never get arrested (2 arrests across 4 seeds x 2.5 days). Needs balancing.
+- Getting fired over a stolen car is possible but rare. Mostly people are just late.
 - Grudges are recorded and nobody acts on them yet.
 - Parked and turning NPC cars pass through each other.
 
