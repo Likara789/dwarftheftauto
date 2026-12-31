@@ -1,5 +1,5 @@
 //! A very bad person. Sees `&World`, presses buttons, nothing else.
-use sim::{Input, World, geom::*, life::Act};
+use crate::{Input, World, geom::*, life::Act};
 
 #[derive(Default)]
 pub struct Butcher { path: Vec<V2>, prey: Option<usize>, think: u64, jam: u32, back: u32, turn: f32 }

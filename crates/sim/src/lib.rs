@@ -1,8 +1,10 @@
 //! The city. No window, no GPU, no wall clock. It does not know it is being watched.
 //! One tick is one game second and 1/20 of a real one.
+pub mod butcher;
 pub mod eyes;
 pub mod geom;
 pub mod grid;
+pub mod heart;
 pub mod law;
 pub mod life;
 pub mod map;
@@ -45,6 +47,10 @@ pub struct World {
     pub events: Vec<Event>,
     pub player: Option<usize>,
     pub vacancies: Vec<Job>,
+    /// by building
+    pub firms: Vec<Option<heart::Firm>>,
+    /// recent violence, fading
+    pub dread: f32,
     /// cars with somebody in them, rebuilt every tick
     pub moving: Vec<usize>,
     pub car_grid: Grid,

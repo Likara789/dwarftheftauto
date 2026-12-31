@@ -14,6 +14,10 @@ pub enum Act {
     Drive(usize),
     Jail,
     Hospital,
+    /// on their way to have it out with somebody
+    Confront(usize),
+    /// moved away
+    Gone,
     Dead,
     Player,
 }
@@ -32,12 +36,18 @@ pub struct Person {
     pub robbed: Option<(Paint, u32, EventId)>,
     pub body: [f32; 6],
     pub partner: Option<usize>, pub friends: Vec<usize>,
-    /// who, and the event that started it. None = the police in general
-    pub grudges: Vec<(Option<usize>, EventId)>,
+    pub grudges: Vec<heart::Grudge>,
+    pub timid: f32, pub temper: f32,
+    /// what they saw with their own eyes, on top of what everyone heard
+    pub shock: f32, pub grief: f32,
+    /// not coming in today, and nobody will hold it against them
+    pub off_until: u64,
+    /// somebody they intend to have a word with
+    pub plan: Option<usize>,
     pub strikes: u8, pub why_late: Option<EventId>, pub until: u64, pub day_job: u64,
 }
 impl Person {
-    pub fn outside(&self) -> bool { matches!(self.act, Act::Walk | Act::ToCar(_) | Act::Prowl(_) | Act::Dead | Act::Player) }
+    pub fn outside(&self) -> bool { matches!(self.act, Act::Walk | Act::ToCar(_) | Act::Prowl(_) | Act::Confront(_) | Act::Dead | Act::Player) }
     pub fn driving(&self) -> Option<usize> { if let Act::Drive(c) = self.act { Some(c) } else { None } }
     pub fn pace(&self) -> f32 { 1.7 * (0.3 + 0.7 * self.body[4].min(self.body[5])) }
 }
@@ -76,11 +86,12 @@ impl World {
                 },
                 Act::Jail => if self.tick >= self.people[i].until { self.release(i); },
                 Act::Hospital => if self.tick >= self.people[i].until { self.heal(i); },
-                Act::Drive(_) | Act::Dead | Act::Player => {}
+                Act::Confront(t) => self.confront(i, t),
+                Act::Drive(_) | Act::Dead | Act::Gone | Act::Player => {}
             }
         }
         if tod % HOUR == 1800 { self.roll_call(tod / HOUR); }
-        if tod == 12 * HOUR { self.noon(); }
+        if tod == 12 * HOUR { self.noon(); self.feelings(); }
     }
 
     fn stroll(&mut self, i: usize, to: V2) {
@@ -103,7 +114,7 @@ impl World {
         let next = p.pos + d.norm() * (p.pace() * DT).min(d.len());
         p.pos = if self.map.solid(next) { p.pos + (to - p.pos).norm() * (p.pace() * DT) } else { next };
     }
-    fn follow(&mut self, i: usize) -> bool {
+    pub(crate) fn follow(&mut self, i: usize) -> bool {
         let Some(&t) = self.people[i].path.last() else { return true };
         if self.people[i].pos.dist(t + self.people[i].jitter) < 0.3 || self.map.solid(t + self.people[i].jitter) && self.people[i].pos.dist(t) < 1.2 {
             self.people[i].path.pop();
@@ -131,6 +142,7 @@ impl World {
 
     fn decide(&mut self, i: usize, here: usize, tod: u64) {
         let (home, job, cash, crooked) = { let p = &self.people[i]; (p.home, p.job, p.cash, p.crooked) };
+        let job = job.filter(|_| self.people[i].off_until < self.tick);
         let shift = job.map_or(10, |j| j.shift) * HOUR;
         let since = (tod + DAY - shift) % DAY;
         let until = DAY - since;
@@ -156,18 +168,30 @@ impl World {
             self.people[i].next = self.tick + 900 + self.rng.below(900) as u64;
             return;
         }
-        let glum = job.is_none() as u8 as f32 * 0.25;
+        if let Some(t) = self.people[i].plan.take() {
+            self.people[i].act = Act::Confront(t);
+            self.people[i].path.clear();
+            self.people[i].until = self.tick + 3 * HOUR / 2;
+            return;
+        }
+        let brave = 1.0 - self.fear(i);
+        if self.rng.chance(1.0 - brave * brave * (1.0 - 0.5 * self.people[i].grief)) {
+            if here == home { self.people[i].next = self.tick + 2 * HOUR } else { self.go(i, home) }
+            return;
+        }
+        let glum = if self.people[i].job.is_none() { 0.25 } else { 0.0 } + 0.2 * self.people[i].grief;
         let roll = self.rng.f();
         let want = if cash < 5.0 || roll < 0.3 { Kind::Home }
             else if roll < 0.5 + glum { Kind::Bar } else if roll < 0.62 + glum { Kind::Diner }
             else if roll < 0.78 { Kind::Shop } else if roll < 0.9 { Kind::Park }
             else {
                 let f = self.people[i].friends.clone();
-                let f = f.into_iter().find(|&f| self.people[f].act != Act::Dead).unwrap_or(i);
+                let f = f.into_iter().find(|&f| !self.gone(f)).unwrap_or(i);
                 return self.go(i, self.people[f].home);
             };
         if want == Kind::Home { return if here == home { self.people[i].next = self.tick + HOUR } else { self.go(i, home) }; }
-        let opts: Vec<usize> = (0..self.map.buildings.len()).filter(|&b| self.map.buildings[b].kind == want).collect();
+        let opts: Vec<usize> = (0..self.map.buildings.len()).filter(|&b| self.map.buildings[b].kind == want && self.firms[b].as_ref().is_none_or(|f| !f.closed)).collect();
+        if opts.is_empty() { self.people[i].next = self.tick + HOUR; if here != home { self.go(i, home); } return; }
         let b = *self.rng.pick(&opts);
         self.go(i, b);
     }
@@ -260,7 +284,7 @@ impl World {
     fn roll_call(&mut self, h: u64) {
         for i in 0..self.people.len() {
             let Some(j) = self.people[i].job else { continue };
-            if j.shift != h || Some(i) == self.player { continue; }
+            if j.shift != h || Some(i) == self.player || self.people[i].off_until > self.tick { continue; }
             let p = &mut self.people[i];
             if p.act == Act::Inside(j.at) {
                 p.cash += 78.0;
@@ -282,7 +306,7 @@ impl World {
                 p.strikes = 0;
                 p.crooked = (p.crooked + 0.15).min(1.0);
                 p.why_late = Some(e);
-                self.vacancies.push(j);
+                self.open_post(j);
             }
         }
     }
@@ -293,13 +317,14 @@ impl World {
             if Some(i) == self.player { continue; }
             if self.people[i].act == Act::Dead {
                 // the city collects its dead once a day, which says a lot about the city
-                if self.people[i].until != 0 && self.tick > self.people[i].until { self.people[i].pos = v2(-50.0, -50.0); }
+                if self.people[i].until != 0 && self.tick > self.people[i].until { self.people[i].pos = heart::NOWHERE; }
                 continue;
             }
+            if self.people[i].act == Act::Gone { continue; }
             let cop = self.units.iter().any(|u| u.officer == i);
             self.people[i].cash -= 32.0;
             if self.people[i].cash < 0.0 { let p = &mut self.people[i]; p.crooked = (p.crooked + 0.03).min(1.0); }
-            if self.people[i].job.is_none() && !cop && !self.vacancies.is_empty() && self.rng.chance(0.25) {
+            if self.people[i].job.is_none() && !cop && !self.vacancies.is_empty() && self.rng.chance(0.1 * (1.0 - 0.7 * self.people[i].grief)) {
                 let k = self.rng.below(self.vacancies.len());
                 let j = self.vacancies.swap_remove(k);
                 self.people[i].job = Some(j);
@@ -329,23 +354,17 @@ impl World {
         let what = format!("a {} {}", c.paint.name(), c.body.name());
         let cause = c.hot;
         if dead {
-            self.people[i].act = Act::Dead;
-            self.people[i].until = self.tick + 4 * HOUR;
+            let e = self.die(i, format!("is killed by {what}"), cause);
             self.cars[car].bodies += 1;
-            let e = self.note(Note::Death, pos, cause, format!("{name} is killed by {what}"));
-            if let Some(q) = self.people[i].partner {
-                self.people[q].why_late = Some(e);
-                self.people[q].partner = None;
-                self.people[q].grudges.push((self.cars[car].driver, e));
-                let s = format!("{} is widowed", self.people[q].name);
-                self.note(Note::Life, pos, Some(e), s);
-            }
-            if let Some(j) = self.people[i].job.take() { self.vacancies.push(j); }
+            self.cars[car].blood.push(e);
             self.noise(pos, 60.0, car, e);
         } else {
             let how = if self.people[i].body[part] < 0.5 { "broken" } else { "bruised" };
             let e = self.note(Note::Hurt, pos, cause, format!("{name} is hit by {what}: {} {how}", PARTS[part]));
-            self.people[i].grudges.push((self.cars[car].driver, e));
+            self.cars[car].blood.push(e);
+            self.dread += 0.02;
+            self.people[i].shock = (self.people[i].shock + 0.25).min(1.0);
+            self.blame_on(i, heart::Foe::Unknown, if how == "broken" { 0.35 } else { 0.15 }, e);
             self.noise(pos, 45.0, car, e);
             if Some(i) != self.player || self.people[i].body[part] <= 0.0 {
                 let p = &mut self.people[i];

@@ -160,6 +160,11 @@ fn shot(path: &str, a: &[String]) {
             w.people[me].pos = w.cars[c].pos + V2::from_angle(w.cars[c].heading).right() * 2.0;
             continue;
         }
+        if k == "butcher" { // hours of it
+            let mut bot = sim::butcher::Butcher::default();
+            for _ in 0..n as u64 * HOUR { let i = bot.play(&w); w.step(i); }
+            continue;
+        }
         for t in 0..n as u32 {
             let h = |c| k.contains(c) as u8 as f32;
             old = Ghost::of(&w);

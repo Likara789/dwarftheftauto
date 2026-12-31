@@ -121,6 +121,10 @@ pub fn drain(w: &World, old: &Ghost, k: &Look) -> Frame {
         let p = l.window.unwrap_or(w.people[l.who].pos);
         if vis(p, 2.0) { f.rect(p + v2(0.0, -1.3), v2(0.1, 0.35), 0.0, Paint::Black, FLAT, 0, [1.0, 0.75, 0.1, 1.0]); f.rect(p + v2(0.0, -0.75), v2(0.1, 0.1), 0.0, Paint::Black, FLAT, 0, [1.0, 0.75, 0.1, 1.0]); }
     }
+    // somebody has something to say to somebody
+    for p in &w.people {
+        if matches!(p.act, Act::Confront(_)) && vis(p.pos, 2.0) { f.rect(p.pos + v2(0.0, -1.3), v2(0.12, 0.4), 0.0, Paint::Black, FLAT, 0, [1.0, 0.15, 0.1, 1.0]); f.rect(p.pos + v2(0.0, -0.7), v2(0.12, 0.12), 0.0, Paint::Black, FLAT, 0, [1.0, 0.15, 0.1, 1.0]); }
+    }
     if let Some(e) = k.eye {
         let v = w.viewer(e);
         for s in [-0.5, 0.5] {
@@ -138,6 +142,7 @@ pub fn drain(w: &World, old: &Ghost, k: &Look) -> Frame {
     let late = if sun > 0.5 { 0.0 } else { let h = w.hour(); if h > 17.0 && h < 23.0 { 0.5 } else { 0.12 } };
     for i in order {
         let b = &w.map.buildings[i];
+        let late = if w.firms[i].as_ref().is_some_and(|f| f.closed) { 0.0 } else { late };
         let (x0, y0) = (b.x as f32 * TILE, b.y as f32 * TILE);
         let (x1, y1) = (x0 + b.w as f32 * TILE, y0 + b.h as f32 * TILE);
         let g = [v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)];
@@ -157,7 +162,9 @@ pub fn drain(w: &World, old: &Ghost, k: &Look) -> Frame {
         let s = match b.kind { Kind::Police => "POLICE", Kind::ChopShop => "AUTO BODY", Kind::Bar => "BAR", Kind::Diner => "DINER", _ => "SHOP" };
         let c = k.cam + (b.door - k.cam) * 1.0;
         let at = (c - k.cam) * k.zoom + k.screen * 0.5;
-        f.text(at.x - s.len() as f32 * 4.0, at.y - 22.0, 8.0, s, if b.kind == Kind::Police { [0.4, 0.6, 1.0, 1.0] } else { [1.0, 0.5, 0.6, 0.9] });
+        let shut = w.firms[i].as_ref().is_some_and(|f| f.closed);
+        let s = if shut { "CLOSED" } else { s };
+        f.text(at.x - s.len() as f32 * 4.0, at.y - 22.0, 8.0, s, if shut { [0.4, 0.4, 0.42, 0.9] } else if b.kind == Kind::Police { [0.4, 0.6, 1.0, 1.0] } else { [1.0, 0.5, 0.6, 0.9] });
     }
     for l in &w.map.lamps {
         if !vis(l.pos, 10.0) { continue; }
@@ -186,6 +193,9 @@ fn hud(w: &World, k: &Look, f: &mut Frame) {
     let dim = [0.62, 0.64, 0.66, 1.0];
     let bright = [0.95, 0.95, 0.9, 1.0];
     f.text(16.0, 16.0, 16.0, &World::clock(w.tick), bright);
+    let news = 1.0 - (-w.dread / w.people.len() as f32 * 40.0).exp();
+    let mood = match news { n if n < 0.12 => "", n if n < 0.35 => "people are uneasy", n if n < 0.65 => "people are scared", n if n < 0.9 => "people are staying in", _ => "the streets belong to you, congratulations" };
+    f.text(200.0 + 32.0, 22.0, 8.0, mood, [1.0, 0.6, 0.5, 1.0]);
     if k.speed > 1 { f.text(16.0, 38.0, 8.0, &format!("x{}", k.speed), dim); }
     if let Some(me) = w.player {
         let p = &w.people[me];

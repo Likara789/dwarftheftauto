@@ -22,6 +22,8 @@ pub struct Car {
     pub dents: u32,
     /// people killed with it since anybody last washed it
     pub bodies: u32,
+    /// the events those came from, for when somebody reads the plate
+    pub blood: Vec<EventId>,
 }
 
 impl World {
@@ -64,7 +66,7 @@ impl World {
             self.calls.push(Call { who: v, at: self.tick + 100, saw: truth, cause: e, owner: true });
             let p = &mut self.people[v];
             p.why_late = Some(e);
-            p.grudges.push((Some(who), e));
+            p.grudges.push(heart::Grudge { who: heart::Foe::Person(who), heat: 0.35, cause: e }); // saw the face, up close
             if p.car == Some(car) { p.car = None; p.left_car = None; }
             if self.people[v].act != Act::Player { self.people[v].act = Act::Walk; }
             e

@@ -84,6 +84,7 @@ impl World {
             l.at = self.tick + 15;
             if l.tries > 0 { k += 1; continue; }
             let l = self.looks.swap_remove(k);
+            if self.events[l.cause as usize].kind == Note::Death && l.best.is_some() { let p = &mut self.people[l.who]; p.shock = (p.shock + 0.35).min(1.0); }
             let Some(s) = l.best else { continue };
             if s.colour.is_none() && s.body.is_none() { continue; }
             let from = if l.window.is_some() { " from a window" } else { "" };
@@ -100,7 +101,7 @@ impl World {
         while k < self.calls.len() {
             if self.calls[k].at > self.tick { k += 1; continue; }
             let c = self.calls.swap_remove(k);
-            if self.people[c.who].act != Act::Dead { self.report(c); }
+            if !self.gone(c.who) { self.report(c); }
         }
     }
 
@@ -275,7 +276,9 @@ impl World {
         let p = &mut self.people[who];
         p.cash -= 300.0;
         p.why_late = Some(e);
-        p.grudges.push((None, e));
+        p.grudges.push(heart::Grudge { who: heart::Foe::Police, heat: 0.15, cause: e });
+        let blood = std::mem::take(&mut self.cars[car].blood);
+        self.name_named(&blood, who);
     }
     fn give_back(&mut self, car: usize) {
         if self.cars[car].driver.is_some() { self.leave(car); }
@@ -291,8 +294,9 @@ impl World {
         c.vel = V2::default();
         c.hot = None;
         c.bodies = 0;
+        c.blood.clear();
         c.flee = false;
-        if self.people[owner].act != Act::Dead && Some(owner) != self.player { self.people[owner].car = Some(car); self.people[owner].left_car = Some(s); self.people[owner].robbed = None; }
+        if !self.gone(owner) && Some(owner) != self.player { self.people[owner].car = Some(car); self.people[owner].left_car = Some(s); self.people[owner].robbed = None; }
     }
 
     fn chase(&mut self, u: usize) {
@@ -381,6 +385,11 @@ impl World {
             if self.cars[car].hot.is_some() { charge = format!("stolen {charge}"); }
             if bodies > 0 { charge += &format!(" with {bodies} dead {} worth of blood on it", if bodies == 1 { "person's" } else { "people's" }); }
             let e = self.note(Note::Arrest, pos, Some(r), format!("Officer {cop} arrests {name} over a {charge}"));
+            // it is in the paper by morning
+            let blood = std::mem::take(&mut self.cars[car].blood);
+            self.name_named(&blood, who);
+            let owner = self.cars[car].owner;
+            if self.cars[car].hot.is_some() && owner != who { self.blame_on(owner, heart::Foe::Person(who), 0.2, e); }
             // everything this plate did is solved, so the owner does not get the bill
             let plate = self.cars[car].plate;
             for (i, q) in self.cases.iter_mut().enumerate() { if i == case || q.plate == Some(plate) { q.closed = true; } }
@@ -390,7 +399,7 @@ impl World {
             let p = &mut self.people[who];
             p.act = Act::Jail;
             p.stash = None;
-            p.pos = v2(-50.0, -50.0);
+            p.pos = heart::NOWHERE;
             p.until = self.tick + term;
             p.why_late = Some(e);
             self.units[u].duty = Duty::Patrol;
@@ -406,7 +415,7 @@ impl World {
             self.cars[car].hold = self.tick + 900;
             let p = &mut self.people[who];
             p.why_late = Some(e);
-            p.grudges.push((None, e));
+            p.grudges.push(heart::Grudge { who: heart::Foe::Police, heat: 0.5, cause: e });
             p.civic *= 0.6;
             self.units[u].duty = Duty::Respond(case);
         }

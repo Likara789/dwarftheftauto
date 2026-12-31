@@ -27,18 +27,28 @@ Start 22:10, finish 22:34.
 - First run: 467 murders, 2 arrests, both for car theft. The owner of the car got fined for the bodies.
 - Cops ignored every other case once they had a plate. Same plate is one case now, murder is on the charge sheet, and more calls bring more cars. NPC thieves get caught too.
 - Greta Bell stole Walt Crowe's pickup, resprayed it, and parked it where it was taken from. Walt drove it home. Now an event.
-- The city does not grieve. Businesses run with half their staff, nobody is afraid to go outside. Fix this.
+- The city did not grieve. See below.
+
+## 30 dec, feelings
+`heart.rs`. Rates are per person per day and small on purpose.
+- Grief: bereavement leave, more drinking, less going out, sometimes quitting or moving away. Half of it is left after six weeks.
+- Fear: news of recent deaths per head, plus what you saw yourself. People stay in, skip work, eventually leave. Fades in about a week.
+- Firms close after days of being short staffed, and reopen slowly once things are calm.
+- You can only hold a grudge against a name, and names come out when police read a plate.
+- Revenge is a walk to somebody's door. Mostly shouting, sometimes a punch, a knife about once in never.
+- Massacre: fear makes half the city take 7 to 11 days instead of 1 to 4. Eight confrontations across three cities over the week after. Peaceful city: zero.
 
 ## known lies
 - Headlight beams shine through buildings on screen (the sim does check line of sight).
 - An officer in a chase recognises the car itself once they have lit it up.
 - Officers never sleep, eat or go home. Accurate, but unintentional.
 - Getting fired over a stolen car is possible but rare. Mostly people are just late.
-- Grudges are recorded and nobody acts on them yet.
+- Punching somebody is not reported to the police yet.
+- Nobody moves in, so a dead city stays dead.
 - Parked and turning NPC cars pass through each other.
 
 ## next
-- Grudges that turn into something. That is where the stories are.
+- New people moving in.
 - Respray shop for the player, and stealing clothes: witnesses should describe the thief too.
 - City council swaps sodium for LED, ruins your street.
 - Interiors.

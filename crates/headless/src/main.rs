@@ -1,26 +1,27 @@
 //! Run the city with nobody watching: headless [days] [seed]
 //! headless massacre [days] [seed]   the butcher kills half the city, then it gets [days] to cope
 //! headless control [days] [seed] [head start in days]   same city, player stands still
-mod butcher;
-
 use sim::{DAY, Input, Note, World, law::Duty, life::Act};
 use std::{collections::BTreeMap, time::Instant};
 
 fn census(w: &World, label: &str, from: usize) {
     let n = |f: &dyn Fn(&sim::life::Person) -> bool| w.people.iter().filter(|p| f(p)).count();
     let ev = |k: Note| w.events[from..].iter().filter(|e| e.kind == k).count();
-    let alive = |p: &sim::life::Person| p.act != Act::Dead;
-    println!("{} {label:9} alive {:3} | working {:3} vacancies {:3} | widowed {:3} | thefts {:3} reports {:4} fired {:3} hired {:3} | arrests {:3} innocent {:3} | broke {:3} avg ${:.0}",
-        World::clock(w.tick), n(&|p| alive(p)), n(&|p| alive(p) && p.job.is_some()), w.vacancies.len(), w.events.iter().filter(|e| e.kind == Note::Life).count(),
+    let alive = |p: &sim::life::Person| !matches!(p.act, Act::Dead | Act::Gone);
+    let said = |s: &str| w.events[from..].iter().filter(|e| e.what.contains(s)).count();
+    println!("{} {label:9} alive {:3} | working {:3} vacancies {:3} | widowed {:3} | thefts {:3} reports {:4} fired {:3} hired {:3} | arrests {:3} innocent {:3} | broke {:3} avg ${:.0} | fear {:.2} left {:3} closed {:2} words {:2} blows {:2} complaints {:2}",
+        World::clock(w.tick), n(&|p| alive(p)), n(&|p| alive(p) && p.job.is_some()), w.vacancies.len(), w.events.iter().filter(|e| e.what.ends_with("is widowed")).count(),
         ev(Note::Theft), ev(Note::Report), w.events[from..].iter().filter(|e| e.kind == Note::Work && e.what.contains(" fires ")).count(),
         w.events[from..].iter().filter(|e| e.what.contains("gets a job")).count(), ev(Note::Arrest), ev(Note::Innocent),
-        n(&|p| alive(p) && p.cash < 0.0), w.people.iter().filter(|p| alive(p)).map(|p| p.cash).sum::<f32>() / n(&|p| alive(p)).max(1) as f32);
+        n(&|p| alive(p) && p.cash < 0.0), w.people.iter().filter(|p| alive(p)).map(|p| p.cash).sum::<f32>() / n(&|p| alive(p)).max(1) as f32,
+        (0..w.people.len()).filter(|&i| !w.gone(i)).map(|i| w.fear(i)).sum::<f32>() / n(&|p| alive(p)).max(1) as f32, n(&|p| p.act == Act::Gone),
+        w.firms.iter().flatten().filter(|f| f.closed).count(), said("shouts until") + said("has words"), said(" hits ") + said("stabbed"), said("files a complaint"));
 }
 
 fn massacre(days: u64, seed: u64, head: Option<u64>) {
     let mut w = World::new(seed, true);
     let total = w.people.len();
-    let mut bot = butcher::Butcher::default();
+    let mut bot = sim::butcher::Butcher::default();
     let dead = |w: &World| w.people.iter().filter(|p| p.act == Act::Dead).count();
     let start = w.tick;
     let mut from = 0;
