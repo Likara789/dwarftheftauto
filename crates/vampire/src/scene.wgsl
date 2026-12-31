@@ -15,6 +15,8 @@ struct House { rect: vec4f, tall: f32, wall: f32, a: f32, b: f32 };
 @group(0) @binding(5) var tiles: texture_2d<u32>;
 @group(0) @binding(6) var font: texture_2d<f32>;
 @group(0) @binding(7) var<storage, read> houses: array<House>;
+@group(0) @binding(8) var works: texture_2d_array<f32>;
+@group(0) @binding(9) var brush: sampler;
 @group(1) @binding(0) var beams: texture_2d<f32>;
 
 struct Inst {
@@ -40,20 +42,35 @@ struct V {
 fn hash(p: vec2f) -> f32 { return fract(sin(dot(floor(p), vec2f(12.9898, 78.233))) * 43758.547); }
 
 // paint x light -> XYZ -> an eye that has only partly given up on the lamp being orange
-fn lit(id: u32, at: vec2f, frag: vec2f, beam: f32) -> vec3f {
+fn lit(id: u32, at: vec2f, frag: vec2f, beam: f32) -> vec3f { return lit2(id, id, 0.0, at, frag, beam); }
+fn lit2(id: u32, other: u32, share: f32, at: vec2f, frag: vec2f, beam: f32) -> vec3f {
     let l = textureSampleLevel(lamps, samp, at / view.size, 0.0).rgb * (1.0 - smoothstep(0.1, 0.5, view.sun));
     let h = textureLoad(beams, vec2i(frag), 0).r * beam;
     var w = array<f32, 6>(view.sun, 0.002, l.r, l.g, l.b, h);
     var c = vec4f(0.); var n = vec4f(0.);
-    for (var i = 0u; i < 6u; i++) { c += paint[id][i] * w[i]; n += white[i] * w[i]; }
+    for (var i = 0u; i < 6u; i++) { c += mix(paint[id][i], paint[other][i], share) * w[i]; n += white[i] * w[i]; }
     let ref_w = mix(vec3f(n.y), n.xyz, view.adapt) / max(n.y, 1e-5);
     let xyz = c.xyz / max(ref_w, vec3f(0.02)) * vec3f(0.9505, 1.0, 1.089) * view.exposure;
     // rods: a bit of blue-gray nothing so you can find the kerb
-    let rod = paint[id][1].w / white[1].w * 0.03 * (1.0 - view.sun);
+    let rod = mix(paint[id][1].w, paint[other][1].w, share) / white[1].w * 0.03 * (1.0 - view.sun);
     return max(mat3x3f(3.2406,-0.9689,0.0557, -1.5372,1.8758,-0.2040, -0.4986,0.0415,1.0570) * xyz, vec3f(0.)) + rod * vec3f(0.55, 0.75, 1.1);
 }
 fn box(p: vec2f, c: vec2f, h: vec2f) -> bool { let d = abs(p - c); return d.x < h.x && d.y < h.y; }
 
+// Painted surfaces. x = tone, y = how much of the second material shows. `m` is in metres.
+const ASPHALT = 0u; const PAVEMENT = 1u; const YARD = 2u; const GRASS = 3u; const BRICK = 4u; const RENDER = 5u; const FELT = 6u; const TIN = 7u;
+fn art(layer: u32, m: vec2f) -> vec2f {
+    let metres = array(24., 16., 20., 12., 8., 8., 20., 16.)[layer];
+    let lod = log2(2048.0 / metres * view.half.x * 2.0 / view.screen.x);
+    let t = textureSampleLevel(works, brush, m / metres, layer, max(lod - 0.4, 0.0)).rg;
+    return vec2f(t.x * 255.0 / 128.0, t.y);
+}
+// Same, for the ground: two places on the canvas, swapped by noise, so the repeats do not line up.
+// The offset is a whole number of paving slabs.
+fn earth(layer: u32, m: vec2f) -> vec2f {
+    let pick = smoothstep(0.47, 0.53, noise(m * 0.09 + 40.0));
+    return mix(art(layer, m), art(layer, m.yx + vec2f(6.0, 10.0)), pick);
+}
 fn noise(p: vec2f) -> f32 {
     let i = floor(p); let f = fract(p); let u = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2f(1., 0.)), u.x), mix(hash(i + vec2f(0., 1.)), hash(i + vec2f(1., 1.)), u.x), u.y);
@@ -63,11 +80,13 @@ fn noise(p: vec2f) -> f32 {
 fn wall(paint_id: u32, side: u32, along: f32, down: f32, at: vec2f, late: f32, frag: vec2f, beam: f32) -> vec3f {
     let c = vec2f(along / 2.6, down * 3.0);
     var k = array(0.7, 0.85, 1.0, 0.6)[side % 4u];
+    let red = paint_id == 14u;
+    let a = art(select(RENDER, BRICK, red), vec2f(along + f32(side) * 3.1, down * houses[side / 4u].tall));
     if box(fract(c), vec2f(0.5), vec2f(0.28, 0.3)) {
         if hash(floor(c) + vec2f(f32(side) * 7.0, 3.0)) < late { return vec3f(0.75, 0.42, 0.16) * (0.4 + 0.5 * hash(floor(c) * 3.0)); }
         k *= 0.25;
     }
-    return lit(paint_id, at, frag, beam) * k;
+    return lit2(paint_id, select(10u, 12u, red), a.y, at, frag, beam) * k * a.x;
 }
 
 // Up out of a puddle. `d` is metres sideways per metre climbed, so the ray parameter is height.
@@ -167,7 +186,7 @@ fn ground(c: vec3f, p: vec2f, t: u32, gutter: f32, frag: vec2f) -> vec3f {
         let t = textureLoad(tiles, vec2i(v.world / 2.0), 0).r;
         let m = v.world - 72.0 * floor(v.world / 72.0); // junction pitch
         var gutter = 0.0;
-        var id = 11u; var k = 0.9 + 0.2 * hash(v.world * 4.0);
+        var id = 11u; var other = 0u; var a = earth(ASPHALT, v.world); var k = 1.0;
         let rx = m.x < 12.0; let ry = m.y < 12.0;
         if t == 1u { let s = select(m.x, m.y, ry); if fract(s * 0.6) < 0.5 && s > 1.0 && s < 11.0 { id = 3u; k *= 0.8; } }
         else if t == 0u && rx != ry {
@@ -176,20 +195,22 @@ fn ground(c: vec3f, p: vec2f, t: u32, gutter: f32, frag: vec2f) -> vec3f {
             if abs(s - 6.0) < 0.09 && fract(a / 4.0) < 0.5 { id = 6u; }
             if (abs(s - 2.05) < 0.05 || abs(s - 9.95) < 0.05) && a > 24.0 - 12.0 && fract(a / 6.0) < 0.6 { id = 1u; }
         }
-        else if t == 2u { id = 12u; let e = fract(v.world / 2.0); if e.x < 0.03 || e.y < 0.03 { k *= 0.75; } }
-        else if t == 3u { id = 12u; k *= 0.45 + 0.12 * hash(v.world); }
-        else if t == 4u { id = 13u; k *= 0.7 + 0.7 * hash(v.world * 3.0); }
-        return vec4f(ground(lit(id, v.world, px, 1.0) * k, v.world, t, gutter, px), 1.);
+        else if t == 2u { id = 12u; other = 13u; a = earth(PAVEMENT, v.world); }
+        else if t == 3u { id = 12u; other = 13u; a = earth(YARD, v.world); k *= 0.52; }
+        else if t == 4u { id = 13u; other = 10u; a = art(GRASS, v.world); a.y *= smoothstep(0.55, 0.75, noise(v.world * 0.17 + 9.0)); }
+        return vec4f(ground(lit2(id, other, a.y, v.world, px, 1.0) * k * a.x, v.world, t, gutter, px), 1.);
     }
     var id = v.info.x; var k = 1.0; var beam = 1.0;
     if shape == 1u { let d = length(v.uv - 0.5); if d > 0.5 { discard; } k = 1.0 - d * 0.7; }
     if shape == 4u { // roof
         beam = 0.0;
         let e = min(min(v.uv.x, 1. - v.uv.x) * v.col.x, min(v.uv.y, 1. - v.uv.y) * v.col.y);
-        k = select(0.8 + 0.12 * hash(v.uv * v.col.xy * 1.5), 1.35, e < 0.35);
+        let a = art(select(FELT, TIN, id == 16u), v.uv * v.col.xy + f32(v.info.z) * 3.7);
+        k = select(0.86, 1.3, e < 0.35) * a.x;
         let r = hash(v.col.xy + vec2f(f32(v.info.z)));
-        if box(v.uv, vec2f(0.3 + 0.4 * r, 0.35), vec2f(1.4, 1.0) / v.col.xy) { k = 1.5; }
-        if box(v.uv, vec2f(0.7, 0.4 + 0.35 * r), vec2f(0.8, 0.8) / v.col.xy) { k = 0.5; }
+        if box(v.uv, vec2f(0.3 + 0.4 * r, 0.35), vec2f(1.4, 1.0) / v.col.xy) { k *= 1.7; }
+        if box(v.uv, vec2f(0.7, 0.4 + 0.35 * r), vec2f(0.8, 0.8) / v.col.xy) { k *= 0.55; }
+        return vec4f(lit2(id, select(12u, 10u, id == 16u), a.y * 0.7, v.lp, px, 0.0) * k, 1.);
     }
     if shape == 5u { return vec4f(wall(id, v.info.z, v.uv.x * v.col.x, v.uv.y, v.lp, v.col.w, px, 0.4), 1.); }
     if shape == 2u { // a car, nose at u=1

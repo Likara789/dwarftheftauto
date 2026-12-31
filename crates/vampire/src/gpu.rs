@@ -21,6 +21,33 @@ fn half(v: f32) -> u16 {
     ((((b >> 23) as i32 - 112) << 10) as u32 | (b >> 13 & 0x3ff)) as u16
 }
 
+/// Painted by tools/paint.py. Layer order is the shader's order.
+const WORKS: [&[u8]; 8] = [
+    include_bytes!("../textures/asphalt.png"), include_bytes!("../textures/pavement.png"), include_bytes!("../textures/yard.png"), include_bytes!("../textures/grass.png"),
+    include_bytes!("../textures/brick.png"), include_bytes!("../textures/render.png"), include_bytes!("../textures/felt.png"), include_bytes!("../textures/tin.png"),
+];
+const CANVAS: usize = 2048;
+
+/// One layer with all its mips: (tone, second material) pairs.
+fn hang(work: &[u8]) -> Vec<u8> {
+    let mut r = png::Decoder::new(std::io::Cursor::new(work)).read_info().expect("texture");
+    let mut out = vec![0; r.output_buffer_size().expect("texture size")];
+    let info = r.next_frame(&mut out).expect("texture data");
+    assert!(info.width as usize == CANVAS && info.height as usize == CANVAS && info.color_type == png::ColorType::GrayscaleAlpha, "repaint with tools/paint.py");
+    let (mut from, mut n) = (0, CANVAS);
+    while n > 1 {
+        let h = n / 2;
+        for y in 0..h { for x in 0..h { for k in 0..2 {
+            let at = |x: usize, y: usize| out[from + (y * n + x) * 2 + k] as u32;
+            let v = (at(2 * x, 2 * y) + at(2 * x + 1, 2 * y) + at(2 * x, 2 * y + 1) + at(2 * x + 1, 2 * y + 1) + 2) / 4;
+            out.push(v as u8);
+        } } }
+        from += n * n * 2;
+        n = h;
+    }
+    out
+}
+
 impl Gpu {
     pub fn new(adapter: &wgpu::Adapter, format: wgpu::TextureFormat, w: &World) -> Gpu {
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).expect("gpu device");
@@ -56,6 +83,15 @@ impl Gpu {
             for (y, row) in g.iter().enumerate() { for x in 0..8 { font[(c / 16 * 8 + y) * 128 + c % 16 * 8 + x] = (row >> x & 1) * 255; } }
         }
         let font = tex((128, 64), wgpu::TextureFormat::R8Unorm, &font);
+        let works: Vec<u8> = std::thread::scope(|s| WORKS.map(|w| s.spawn(move || hang(w))).into_iter().flat_map(|t| t.join().unwrap()).collect());
+        let works = device.create_texture_with_data(&queue, &wgpu::TextureDescriptor {
+            label: None, size: wgpu::Extent3d { width: CANVAS as u32, height: CANVAS as u32, depth_or_array_layers: WORKS.len() as u32 }, mip_level_count: CANVAS.ilog2() + 1, sample_count: 1,
+            dimension: wgpu::TextureDimension::D2, format: wgpu::TextureFormat::Rg8Unorm, usage: wgpu::TextureUsages::TEXTURE_BINDING, view_formats: &[], texture_binding_view_dimension: None,
+        }, wgpu::util::TextureDataOrder::LayerMajor, &works).create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..Default::default() });
+        let brush = device.create_sampler(&wgpu::SamplerDescriptor {
+            address_mode_u: wgpu::AddressMode::Repeat, address_mode_v: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear, min_filter: wgpu::FilterMode::Linear, mipmap_filter: wgpu::MipmapFilterMode::Linear, ..Default::default()
+        });
         let samp = device.create_sampler(&wgpu::SamplerDescriptor { mag_filter: wgpu::FilterMode::Linear, min_filter: wgpu::FilterMode::Linear, ..Default::default() });
 
         let vf = wgpu::ShaderStages::VERTEX_FRAGMENT;
@@ -67,12 +103,14 @@ impl Gpu {
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &[
             e(0, buf(wgpu::BufferBindingType::Uniform)), e(1, buf(ro)), e(2, buf(ro)), e(3, tx(float(true))),
             e(4, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)), e(5, tx(wgpu::TextureSampleType::Uint)), e(6, tx(float(false))), e(7, buf(ro)),
+            e(8, wgpu::BindingType::Texture { sample_type: float(true), view_dimension: wgpu::TextureViewDimension::D2Array, multisampled: false }), e(9, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
         ] });
         let beam_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &[e(0, tx(float(false)))] });
         let r = |binding, resource| wgpu::BindGroupEntry { binding, resource };
         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &layout, entries: &[
             r(0, ubo.as_entire_binding()), r(1, paint.as_entire_binding()), r(2, white.as_entire_binding()), r(3, wgpu::BindingResource::TextureView(&lamps)),
             r(4, wgpu::BindingResource::Sampler(&samp)), r(5, wgpu::BindingResource::TextureView(&tiles)), r(6, wgpu::BindingResource::TextureView(&font)), r(7, houses.as_entire_binding()),
+            r(8, wgpu::BindingResource::TextureView(&works)), r(9, wgpu::BindingResource::Sampler(&brush)),
         ] });
         let pipe = |groups: &[Option<&wgpu::BindGroupLayout>], fs: &str, format, blend| {
             let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: groups, immediate_size: 0 });

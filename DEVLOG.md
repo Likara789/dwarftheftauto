@@ -42,7 +42,13 @@ Start 22:10, finish 22:34.
 - `weather.rs`: rain is a pure function of seed and time. No state, no effect on anyone's luck. Nobody minds getting wet yet.
 - Puddles are ray traced in `scene.wgsl`: march the tile grid, hit a house, reuse the same wall function the house uses. Lamps too.
 
+## 30 dec, paint
+- `tools/paint.py` paints eight tiling 2K textures, stroke by stroke. Same strokes every run. Two channels: tone, and share of a second material. Never colour, colour belongs to the lamps.
+- The ground samples each texture in two places and swaps by noise, because the same council patch every 24 metres was embarrassing.
+
 ## known lies
+- Textures are only for looking at. Witnesses still see flat paint.
+- Cars and people are not painted yet, they are still clean rectangles.
 - Puddles are seen from 13 m, not the camera's 60, and reflect 55% and up instead of 2%. Honest ones were blue paint.
 - Puddles reflect houses, lamps and sky, but not cars or people. Cars do not slide in the rain.
 - Headlight beams shine through buildings on screen (the sim does check line of sight).

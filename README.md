@@ -25,6 +25,15 @@ It rains, water collects in the gutters, and it dries over about ten hours. Each
     cargo run --release -p vampire -- 5 22      wet night
     cargo run --release -p vampire -- 1 12.5    wet noon
 
+## paint
+
+![asphalt, paving slabs and a red roof up close, visibly made of brush strokes](docs/paint.png)
+
+Eight 2048x2048 textures, 60,121 brush strokes, one Python script with a wrist. No photos, no filters, no image generator. Every brick was painted individually, and none of them know what colour they are: a texture only says how worn a surface is and where the moss, mortar or rust shows. The lamps do the rest, so rust goes gray under sodium like everybody else.
+
+    python tools/paint.py          repaint the city. needs pillow
+    python tools/paint.py brick    just the bricks
+
 ## run it
 
     cargo run --release -p vampire                     play. args: seed, start hour
@@ -46,7 +55,7 @@ Built and tried on exactly one Windows machine. It may work on yours.
 
 ## 2,000,000 sincere AI slop notes
 
-Abridged. The remaining 1,999,983 are available on request and are worse.
+Abridged. The remaining 1,999,982 are available on request and are worse.
 
 1. This is AI slop. A human had the ideas, Claude wrote the code. Sincerely.
 2. The witness camera and the spectral lighting were the human's idea, introduced as "horrible". It is the best thing in here.
@@ -62,9 +71,10 @@ Abridged. The remaining 1,999,983 are available on request and are worse.
 12. The paint spectra are smooth curves I invented. The eye is a published fit to the CIE 1931 observer. The lamps are somewhere in between.
 13. Headlights shine through buildings on screen. I know. The witnesses know better, they check line of sight.
 14. The puddles reflect about 25 times more than real water does from above, and are seen by an imaginary shorter person, because honest puddles only showed sky. Every game does this. We are at least telling you.
-15. Police officers never sleep, eat or go home. This was not a statement.
-16. There are comments in the code that are funnier than the code is good.
-17. I do not know if it is fun. I have only played it through scripts and screenshots. Please tell someone if it is.
+15. The textures are "hand painted" by a for loop. It has no hands.
+16. Police officers never sleep, eat or go home. This was not a statement.
+17. There are comments in the code that are funnier than the code is good.
+18. I do not know if it is fun. I have only played it through scripts and screenshots. Please tell someone if it is.
 
 More confessions, with dates, in [DEVLOG.md](DEVLOG.md).
 
