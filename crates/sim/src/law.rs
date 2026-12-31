@@ -235,7 +235,9 @@ impl World {
         for r in &strip { if let Seen::Car { id, .. } = r.seen { if !seen.contains(&id) && !self.cars[id].police { seen.push(id); } } }
         for id in seen {
             let Some(s) = self.describe(&v, &strip, id) else { continue };
-            let Some(k) = (0..self.cases.len()).rev().take(40).find(|&k| self.matches(k, &s)) else { continue };
+            // they do remember a car they already apologised to
+            let sorry = |k: usize| self.cases[k].cleared.contains(&self.cars[id].plate);
+            let Some(k) = (0..self.cases.len()).rev().take(40).find(|&k| self.matches(k, &s) && !sorry(k)) else { continue };
             if self.units.iter().any(|x| matches!(x.duty, Duty::Chase { car, .. } if car == id)) { continue; }
             if self.cars[id].driver.is_none() {
                 if s.plate.is_some() && s.plate == self.cases[k].plate { self.recover(id, k); }
@@ -323,7 +325,7 @@ impl World {
             } }
         }
         let quarry = if foot.is_some() { 0.0 } else { self.cars[car].vel.len() };
-        let (reach, slow) = if foot.is_some() { (4.5, 30.0) } else { (8.0, 2.0) };
+        let (reach, slow) = if foot.is_some() { (4.5, 30.0) } else { (10.5, 2.0) };
         if sees && d < reach && quarry < slow { close += 1 } else { close = close.saturating_sub(1) }
         self.units[u].duty = Duty::Chase { case, car, foot, last, lost, close };
         if close > if foot.is_some() { 14 } else { 34 } { self.verdict(u, case, car, foot); return; }

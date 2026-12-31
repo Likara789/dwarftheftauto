@@ -5,3 +5,9 @@ edition.workspace = true
 
 [dependencies]
 sim = { path = "../sim" }
+wgpu = "31"
+winit = "0.30"
+bytemuck = { version = "1.25", features = ["derive"] }
+pollster = "1"
+font8x8 = "0.3"
+png = "0.18"
