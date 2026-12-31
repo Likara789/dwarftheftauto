@@ -20,6 +20,8 @@ pub struct Car {
     /// pulled over until this tick
     pub hold: u64,
     pub dents: u32,
+    /// people killed with it since anybody last washed it
+    pub bodies: u32,
 }
 
 impl World {

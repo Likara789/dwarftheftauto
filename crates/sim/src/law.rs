@@ -111,6 +111,8 @@ impl World {
             let q = &self.cases[k];
             let same = q.plate.is_none() || s.plate.is_none() || q.plate == s.plate;
             let body = q.body.is_none() || s.body.is_none() || q.body == s.body;
+            // same plate, same bastard, wherever it happened
+            if !q.closed && q.plate.is_some() && q.plate == s.plate { return true; }
             !q.closed && same && body && q.last.dist(s.pos) < 130.0 && self.tick - q.updated < window
         });
         let name = self.people[c.who].name.clone();
@@ -123,6 +125,8 @@ impl World {
         });
         let q = &mut self.cases[k];
         q.updated = self.tick;
+        q.last = s.pos;
+        q.dir = s.dir;
         q.body = q.body.or(s.body);
         q.plate = q.plate.or(s.plate);
         q.claims.push((s.colour, s.lamp));
@@ -191,7 +195,8 @@ impl World {
                 }
                 continue;
             }
-            if crew.len() < 2 && age < HOUR {
+            // a stolen hatchback gets two cars. a phone that will not stop ringing gets everybody.
+            if crew.len() < 2 + self.cases[k].claims.len() / 5 && age < HOUR {
                 let at = self.cases[k].last;
                 let free = (0..self.units.len()).filter(|&u| self.units[u].duty == Duty::Patrol)
                     .min_by(|&a, &b| self.cars[self.units[a].car].pos.dist(at).total_cmp(&self.cars[self.units[b].car].pos.dist(at)));
@@ -243,7 +248,7 @@ impl World {
                 if s.plate.is_some() && s.plate == self.cases[k].plate { self.recover(id, k); }
                 continue;
             }
-            if let Duty::Respond(old) = self.units[u].duty { if old != k && self.cases[old].plate.is_some() { continue; } }
+            if let Duty::Respond(old) = self.units[u].duty { if old != k && self.cases[old].plate.is_some() && (s.plate.is_none() || s.plate != self.cases[k].plate) { continue; } }
             self.units[u].duty = Duty::Chase { case: k, car: id, foot: None, last: s.pos, lost: 0, close: 0 };
             let text = format!("Officer {} lights up a {}", self.people[self.units[u].officer].name, wording(s.colour.as_slice(), s.body, s.plate));
             let r = self.cases[k].report;
@@ -285,6 +290,7 @@ impl World {
         c.heading = DIRS[self.map.spots[s].dir].angle();
         c.vel = V2::default();
         c.hot = None;
+        c.bodies = 0;
         c.flee = false;
         if self.people[owner].act != Act::Dead && Some(owner) != self.player { self.people[owner].car = Some(car); self.people[owner].left_car = Some(s); self.people[owner].robbed = None; }
     }
@@ -369,12 +375,18 @@ impl World {
         let pos = self.cars[car].pos;
         let name = self.people[who].name.clone();
         self.cars[self.units[u].car].way.clear();
-        if self.cars[car].hot.is_some() {
-            let e = self.note(Note::Arrest, pos, Some(r), format!("Officer {cop} arrests {name} over a stolen {} {}", self.cars[car].paint.name(), self.cars[car].body.name()));
-            self.cases[case].closed = true;
+        let bodies = self.cars[car].bodies;
+        if self.cars[car].hot.is_some() || bodies > 0 {
+            let mut charge = format!("{} {}", self.cars[car].paint.name(), self.cars[car].body.name());
+            if self.cars[car].hot.is_some() { charge = format!("stolen {charge}"); }
+            if bodies > 0 { charge += &format!(" with {bodies} dead {} worth of blood on it", if bodies == 1 { "person's" } else { "people's" }); }
+            let e = self.note(Note::Arrest, pos, Some(r), format!("Officer {cop} arrests {name} over a {charge}"));
+            // everything this plate did is solved, so the owner does not get the bill
+            let plate = self.cars[car].plate;
+            for (i, q) in self.cases.iter_mut().enumerate() { if i == case || q.plate == Some(plate) { q.closed = true; } }
             self.give_back(car);
             let me = Some(who) == self.player;
-            let term = if me { 200 } else { 8 * HOUR + self.rng.below(48) as u64 * HOUR };
+            let term = if me { 200 + (bodies as u64 * 100).min(1000) } else { 8 * HOUR + self.rng.below(48) as u64 * HOUR + bodies as u64 * 30 * DAY };
             let p = &mut self.people[who];
             p.act = Act::Jail;
             p.stash = None;

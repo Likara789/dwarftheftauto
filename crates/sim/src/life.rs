@@ -190,10 +190,26 @@ impl World {
     fn at_car(&mut self, i: usize, spot: usize) {
         let Some(car) = self.people[i].car else { self.people[i].act = Act::Walk; return };
         if self.map.spots[spot].car == Some(car) {
+            let thief = self.cars[car].owner;
+            if thief != i {
+                // stolen, resprayed, and parked right back where it was taken from. the key still fits.
+                let (was, cause) = self.people[i].robbed.take().map_or((None, None), |r| (Some(r.0), Some(r.2)));
+                let c = &self.cars[car];
+                let (now, plate, body, pos) = (c.paint, c.plate, c.body.name(), c.pos);
+                let colour = if was.is_some_and(|w| w != now) { format!(". It is {} now. They decide not to ask", now.name()) } else { ". The plates look odd".into() };
+                let e = self.note(Note::Theft, pos, cause, format!("{} finds their {body} exactly where they left it{colour}", self.people[i].name));
+                self.cars[car].owner = i;
+                if self.people[thief].car == Some(car) { self.people[thief].robbed = Some((now, plate, e)); }
+            }
             let door = self.map.buildings[self.people[i].dest].door;
             self.enter(i, car);
             if let Some(s) = self.map.free_spot(door) { self.send(car, s); } else { self.leave(car); self.people[i].act = Act::Walk; }
             return;
+        }
+        if self.people[i].left_car != Some(spot) {
+            // police brought it home while they were walking to where it used to be
+            let d = self.people[i].dest;
+            return self.go(i, d);
         }
         let c = &self.cars[car];
         // it may have a new colour and new plates by now. they are not to know that.
@@ -315,6 +331,7 @@ impl World {
         if dead {
             self.people[i].act = Act::Dead;
             self.people[i].until = self.tick + 4 * HOUR;
+            self.cars[car].bodies += 1;
             let e = self.note(Note::Death, pos, cause, format!("{name} is killed by {what}"));
             if let Some(q) = self.people[i].partner {
                 self.people[q].why_late = Some(e);

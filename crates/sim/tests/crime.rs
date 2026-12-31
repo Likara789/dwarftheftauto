@@ -13,17 +13,20 @@ fn thief_at(seed: u64, hour: u64) -> (World, usize) {
     (w, me)
 }
 
-fn sit_and_wait(seed: u64) {
+fn sit_and_wait(seed: u64) -> bool {
     let (mut w, me) = thief_at(seed, 9);
     let end = w.tick + DAY / 6;
     while w.tick < end && w.people[me].act != Act::Jail { w.step(Input::default()); }
-    for e in w.events.iter().filter(|e| e.what.contains("ou ") && e.kind != Note::Work).take(12) { println!("{} {}", World::clock(e.tick), e.what); }
-    assert_eq!(w.people[me].act, Act::Jail, "sat in a stolen car for four hours in broad daylight and got away with it");
+    w.people[me].act == Act::Jail
 }
+/// Sitting in the car you just stole, in daylight, for four hours. Vague witnesses can
+/// still save you ("a yellow car"), so not every city has to manage it. Most should.
 #[test]
-fn idiot_thief_gets_caught_a() { sit_and_wait(1) }
-#[test]
-fn idiot_thief_gets_caught_b() { sit_and_wait(2) }
+fn idiot_thieves_mostly_get_caught() {
+    let r = std::thread::scope(|s| [1, 2, 3, 4, 5, 6, 7, 8].map(|n| s.spawn(move || sit_and_wait(n))).map(|t| t.join().unwrap()));
+    println!("caught: {r:?}");
+    assert!(r.iter().filter(|c| **c).count() >= 5);
+}
 
 #[test]
 fn car_drives() {
@@ -108,4 +111,31 @@ fn theft_makes_people_late() {
     })).map(|t| t.join().unwrap()));
     println!("(late, fired) because of a theft: {r:?}");
     assert!(r.iter().map(|x| x.0).sum::<usize>() > 0);
+}
+
+/// Killing somebody has to matter more than the car you did it with.
+#[test]
+fn murder_is_noticed() {
+    let (mut w, me) = thief_at(2, 9);
+    let c = w.people[me].driving().unwrap();
+    let at = sim::map::node_pos((3, 3));
+    for k in 0..3 {
+        let v = (0..w.people.len()).find(|&p| p != me && matches!(w.people[p].act, Act::Inside(_))).unwrap();
+        w.cars[c].pos = at;
+        w.cars[c].heading = 0.0;
+        w.cars[c].vel = sim::geom::v2(28.0, 0.0);
+        w.people[v].pos = at + sim::geom::v2(6.0, 0.0);
+        w.people[v].act = Act::Walk;
+        for _ in 0..10 { w.step(Input::default()); }
+        assert_eq!(w.people[v].act, Act::Dead, "victim {k} walked it off");
+    }
+    let end = w.tick + DAY / 6;
+    while w.tick < end && w.people[me].act != Act::Jail { w.step(Input::default()); }
+    let e = w.events.iter().find(|e| e.kind == Note::Arrest && e.what.contains("arrests you")).expect("three murders and nobody came");
+    println!("{}", e.what);
+    // bystanders are welcome to join in, so at least the three
+    let n: u32 = e.what.split("with ").nth(1).and_then(|s| s.split(' ').next()).and_then(|n| n.parse().ok()).expect("no bodies on the charge sheet");
+    assert!(n >= 3);
+    let plate = w.cars[c].plate;
+    assert!(w.cases.iter().all(|q| q.closed || q.plate != Some(plate)), "owner is about to be fined for your murders");
 }

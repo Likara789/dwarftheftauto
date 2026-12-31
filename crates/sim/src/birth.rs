@@ -82,7 +82,7 @@ impl World {
         self.cars.push(Car {
             pos: s.pos, vel: V2::default(), heading: DIRS[s.dir].angle(), body, paint, plate: self.next_plate, owner,
             spot: Some(spot), driver: None, way: VecDeque::new(), dest_spot: None, hot: None, police: false,
-            stuck: 0, throttle: 0.0, steer: 0.0, slide: false, flee: false, dark: false, hold: 0, dents: 0,
+            stuck: 0, throttle: 0.0, steer: 0.0, slide: false, flee: false, dark: false, hold: 0, dents: 0, bodies: 0,
         });
         self.cars.len() - 1
     }

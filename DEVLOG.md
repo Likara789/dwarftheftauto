@@ -22,11 +22,17 @@ Start 22:10, finish 22:34.
 - Cops used to stop 9.0m from suspects and need 8.0m to arrest. Zero arrests in history. Fixed.
 - Cops used to tailgate thieves until they parallel parked. Now there is a PIT manoeuvre.
 
+## 30 dec, the massacre
+`headless massacre [days] [seed]`: a bot with player controls kills half the city, then the rest get a week alone. `headless control` is the same city left in peace.
+- First run: 467 murders, 2 arrests, both for car theft. The owner of the car got fined for the bodies.
+- Cops ignored every other case once they had a plate. Same plate is one case now, murder is on the charge sheet, and more calls bring more cars. NPC thieves get caught too.
+- Greta Bell stole Walt Crowe's pickup, resprayed it, and parked it where it was taken from. Walt drove it home. Now an event.
+- The city does not grieve. Businesses run with half their staff, nobody is afraid to go outside. Fix this.
+
 ## known lies
 - Headlight beams shine through buildings on screen (the sim does check line of sight).
 - An officer in a chase recognises the car itself once they have lit it up.
 - Officers never sleep, eat or go home. Accurate, but unintentional.
-- NPC thieves almost never get arrested (2 arrests across 4 seeds x 2.5 days). Needs balancing.
 - Getting fired over a stolen car is possible but rare. Mostly people are just late.
 - Grudges are recorded and nobody acts on them yet.
 - Parked and turning NPC cars pass through each other.
