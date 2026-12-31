@@ -5,6 +5,7 @@ members = ["crates/sim", "crates/vampire", "crates/headless"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+license = "AGPL-3.0-only"
 
 # an unoptimised city is a slideshow
 [profile.dev]
