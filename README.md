@@ -1,5 +1,7 @@
 # dwarf theft auto
 
+![average time between commits](docs/pace-all.svg) ![average time between the last 10 commits](docs/pace-10.svg)
+
 2D top-down GTA that spent its animation budget on whether a deuteranope can identify your car.
 
 ![a purple sedan under low-pressure sodium, seven witnesses, all of them saying gray](docs/gray.png)
