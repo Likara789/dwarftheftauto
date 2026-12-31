@@ -16,6 +16,7 @@ pub struct Case {
     /// (what was said, under which lamp)
     pub claims: Vec<(Option<Paint>, Lamp)>,
     pub last: V2, pub dir: V2,
+    /** somebody got run over, rather than something got stolen */ pub hit: bool,
     pub closed: bool, pub clever: bool,
     /// plates already checked and apologised to
     pub cleared: Vec<u32>,
@@ -115,8 +116,9 @@ impl World {
         let name = self.people[c.who].name.clone();
         let text = wording(s.colour.as_slice(), s.body, s.plate);
         let e = self.note(Note::Report, s.pos, Some(c.cause), format!("{name} calls the police: \"{text}\""));
+        let root = self.blame(c.cause).iter().rev().map(|&e| self.events[e as usize].kind).find(|k| matches!(k, Note::Hurt | Note::Death | Note::Theft)).unwrap_or(Note::Theft);
         let k = old.unwrap_or_else(|| {
-            self.cases.push(Case { opened: self.tick, updated: self.tick, cause: c.cause, report: e, colours: vec![], body: None, plate: None, claims: vec![], last: s.pos, dir: s.dir, closed: false, clever: false, cleared: vec![] });
+            self.cases.push(Case { opened: self.tick, updated: self.tick, cause: c.cause, report: e, colours: vec![], body: None, plate: None, claims: vec![], last: s.pos, dir: s.dir, hit: root == Note::Hurt || root == Note::Death, closed: false, clever: false, cleared: vec![] });
             self.cases.len() - 1
         });
         let q = &mut self.cases[k];
@@ -224,7 +226,8 @@ impl World {
 
     /// Look out of the windscreen and compare what is there with what was reported.
     fn scan(&mut self, u: usize) {
-        if self.cases.iter().rev().take(40).all(|c| c.closed) { return; }
+        let wanted = |c: &Case| !c.closed && (c.plate.is_some() || self.tick - c.updated < 2400);
+        if !self.cases.iter().rev().take(40).any(wanted) { return; }
         let mut v = self.viewer(self.units[u].officer);
         v.fov = 2.6;
         let strip = self.look(&v, false);
@@ -250,10 +253,22 @@ impl World {
     fn recover(&mut self, car: usize, k: usize) {
         self.cases[k].closed = true;
         let owner = self.cars[car].owner;
+        if self.cases[k].hit && self.cars[car].hot.is_none() { self.fine(owner, car, k); return; }
         let text = format!("police recover {}'s {}", self.people[owner].name, wording(&[self.cars[car].paint], Some(self.cars[car].body), None));
         let (r, pos) = (self.cases[k].report, self.cars[car].pos);
         self.note(Note::Police, pos, Some(r), text);
         self.give_back(car);
+    }
+    /// Hit and run, plate matched. Costs money and a job, usually.
+    fn fine(&mut self, who: usize, car: usize, k: usize) {
+        let text = format!("{} is fined for running somebody over in their {} {}", self.people[who].name, self.cars[car].paint.name(), self.cars[car].body.name());
+        let (r, pos) = (self.cases[k].report, self.cars[car].pos);
+        let e = self.note(Note::Police, pos, Some(r), text);
+        self.cases[k].closed = true;
+        let p = &mut self.people[who];
+        p.cash -= 300.0;
+        p.why_late = Some(e);
+        p.grudges.push((None, e));
     }
     fn give_back(&mut self, car: usize) {
         if self.cars[car].driver.is_some() { self.leave(car); }
@@ -351,6 +366,10 @@ impl World {
             p.pos = v2(-50.0, -50.0);
             p.until = self.tick + term;
             p.why_late = Some(e);
+            self.units[u].duty = Duty::Patrol;
+        } else if self.cases[case].hit && self.cases[case].plate == Some(self.cars[car].plate) {
+            self.fine(who, car, case);
+            self.cars[car].hold = self.tick + 1800;
             self.units[u].duty = Duty::Patrol;
         } else {
             let said = wording(&self.cases[case].colours.clone(), self.cases[case].body, None);

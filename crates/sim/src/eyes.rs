@@ -66,7 +66,7 @@ impl World {
         let sun = self.sun();
         let mut l = [0.0; LAMPS];
         l[Lamp::Day as usize] = sun;
-        l[Lamp::Moon as usize] = 0.004;
+        l[Lamp::Moon as usize] = 0.002;
         if self.night() {
             let b = self.map.lightmap[idx(p)];
             l[Lamp::Lps as usize] = b[0];
@@ -139,8 +139,8 @@ impl World {
         let plate_rays = hits.iter().filter(|r| matches!(r.seen, Seen::Car { plate_side: true, .. })).count();
         let c = &self.cars[car];
         Some(Sighting {
-            colour: (bright > 0.012 && n >= 2.0 * blur).then(|| sum.word()),
-            body: (bright > 0.006 && n >= 5.0 * blur).then_some(c.body),
+            colour: (bright > 0.006 && n >= 2.0 * blur).then(|| sum.word()),
+            body: (bright > 0.0015 && n >= 5.0 * blur).then_some(c.body),
             plate: (bright > 0.05 && plate_rays >= 5 && near * blur < 16.0).then_some(c.plate),
             pos: c.pos,
             dir: V2::from_angle(c.heading),

@@ -264,7 +264,10 @@ impl World {
             let mut hit = vec![];
             self.foot_grid.near(car.pos, 4.0, |p| {
                 let r = self.people[p].pos - car.pos;
-                if r.dot(h).abs() < hl + 0.2 && r.cross(h).abs() < hw + 0.2 && self.people[p].outside() && self.people[p].act != Act::Dead { hit.push(p); }
+                // the front of the car hits you. you hit the side of the car.
+                let m = car.vel.norm();
+                let struck = r.dot(m) > hl * 0.5 || r.cross(h).signum() != 0.0 && m.cross(h).abs() > 0.4;
+                if struck && r.dot(h).abs() < hl + 0.2 && r.cross(h).abs() < hw + 0.05 && self.people[p].outside() && self.people[p].act != Act::Dead { hit.push(p); }
             });
             for p in hit { self.hurt(p, v, c); self.cars[c].vel = self.cars[c].vel * 0.85; }
         }

@@ -194,7 +194,7 @@ pub fn perceive(paint: Paint, light: &Light, eyes: Eyes) -> Percept {
     let mut r = [0.0; 3];
     for k in 0..3 {
         // a sliver of neural noise floor, so a starved cone reads as "no idea", not as blue
-        let floor = 0.02 * w[1].max(1e-6);
+        let floor = 0.05 * w[1].max(1e-6);
         r[k] = (cc[k].max(0.0) + floor * c[1] / w[1].max(1e-6)) / (wc[k].max(0.0) + floor);
     }
     match eyes {
