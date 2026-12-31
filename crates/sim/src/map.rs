@@ -138,7 +138,7 @@ impl Map {
                 // money lives in the east. so do white LEDs.
                 let e = pos.x / SIZE + rng.range(-0.08, 0.08);
                 let lamp = if e < 0.42 { Lamp::Lps } else if e < 0.72 { Lamp::Hps } else { Lamp::Led };
-                if !rng.chance(0.08) { m.lamps.push(StreetLamp { pos, lamp }); }
+                if !rng.chance(0.08) && pos.x > 0.0 && pos.y > 0.0 && pos.x < SIZE && pos.y < SIZE { m.lamps.push(StreetLamp { pos, lamp }); }
             }
         } } }
         m.bake();

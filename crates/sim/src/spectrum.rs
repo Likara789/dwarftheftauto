@@ -288,6 +288,17 @@ mod tests {
     }
 
     #[test]
+    fn moonlight_does_not_rescue_sodium() {
+        for k in [0.02, 0.1, 0.4] {
+            let mut l = only(Lamp::Lps, k);
+            l[Lamp::Moon as usize] = 0.002;
+            let q = perceive(Paint::Purple, &l, Eyes::Normal);
+            println!("lps {k}: {} {q:?}", q.word().name());
+            assert!(matches!(q.word(), Paint::Gray | Paint::Black), "{k} {q:?}");
+        }
+    }
+
+    #[test]
     fn nobody_sees_colour_by_moonlight() {
         let q = perceive(Paint::Red, &only(Lamp::Moon, 0.002), Eyes::Normal);
         assert!(q.a.hypot(q.b) < 13.0, "{q:?}");

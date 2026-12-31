@@ -36,7 +36,7 @@ fn snitch(w: &World) -> Option<usize> {
     w.looks.iter().find(|l| l.car == mine && l.window.is_none()).map(|l| l.who)
 }
 
-struct App { world: World, old: Ghost, win: Option<Win>, keys: HashSet<KeyCode>, act: bool, last: Instant, debt: f32, zoom: f32, eye: Option<usize>, auto: (Option<usize>, u64), full: bool, paused: bool, help: bool }
+struct App { world: World, old: Ghost, win: Option<Win>, keys: HashSet<KeyCode>, act: bool, last: Instant, debt: f32, zoom: f32, eye: Option<usize>, auto: (Option<usize>, u64), full: bool, paused: bool, help: bool, fps: (u32, Instant) }
 struct Win { window: Arc<Window>, surface: wgpu::Surface<'static>, conf: wgpu::SurfaceConfiguration, gpu: Gpu }
 
 impl App {
@@ -81,6 +81,11 @@ impl App {
         let tv = tex.texture.create_view(&wgpu::TextureViewDescriptor { format: Some(win.conf.format.add_srgb_suffix()), ..Default::default() });
         win.gpu.draw(&tv, (win.conf.width, win.conf.height), view(w, &look, if self.full { 1.0 } else { 0.7 }), &frame);
         win.gpu.queue.present(tex);
+        self.fps.0 += 1;
+        if self.fps.1.elapsed().as_secs() >= 1 {
+            win.window.set_title(&format!("dwarf theft auto - {} fps", self.fps.0));
+            self.fps = (0, now);
+        }
     }
     fn press(&mut self, k: KeyCode, el: &ActiveEventLoop) {
         match k {
@@ -191,5 +196,5 @@ fn main() {
     let el = EventLoop::new().unwrap();
     el.set_control_flow(ControlFlow::Poll);
     let old = Ghost::of(&world);
-    el.run_app(&mut App { world, old, win: None, keys: HashSet::new(), act: false, last: Instant::now(), debt: 0.0, zoom: 16.0, eye: None, auto: (None, 0), full: false, paused: false, help: true }).unwrap();
+    el.run_app(&mut App { world, old, win: None, keys: HashSet::new(), act: false, last: Instant::now(), debt: 0.0, zoom: 16.0, eye: None, auto: (None, 0), full: false, paused: false, help: true, fps: (0, Instant::now()) }).unwrap();
 }

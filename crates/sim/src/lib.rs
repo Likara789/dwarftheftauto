@@ -59,7 +59,10 @@ impl World {
     pub fn clock(tick: u64) -> String {
         format!("day {:>2} {:02}:{:02}", tick / DAY + 1, tick % DAY / HOUR, tick % HOUR / 60)
     }
-    pub fn note(&mut self, kind: Note, pos: V2, cause: Option<EventId>, what: String) -> EventId {
+    pub fn note(&mut self, kind: Note, pos: V2, cause: Option<EventId>, mut what: String) -> EventId {
+        if self.player.is_some() && what.contains("You") {
+            for (a, b) in [("You smashes", "You smash"), ("and takes", "and take"), ("You drags", "You drag"), ("You is", "You are"), ("You's", "your"), ("their own", "your own"), (" You", " you")] { what = what.replace(a, b); }
+        }
         self.events.push(Event { tick: self.tick, what, cause, pos, kind });
         self.events.len() as EventId - 1
     }

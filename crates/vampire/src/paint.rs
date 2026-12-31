@@ -221,6 +221,7 @@ fn hud(w: &World, k: &Look, f: &mut Frame) {
         };
         let max = ((sw - 32.0) / 8.0) as usize;
         let s: String = e.what.chars().take(max).collect();
+        f.ui(12.0, sh - 23.0 - i as f32 * 13.0, s.len() as f32 * 8.0 + 8.0, 13.0, [0.0, 0.0, 0.0, 0.6]);
         f.text(16.0, sh - 20.0 - i as f32 * 13.0, 8.0, &s, col);
     }
     if let Some(e) = k.eye { eye(w, k, f, e); }
