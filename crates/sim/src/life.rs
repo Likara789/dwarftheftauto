@@ -28,6 +28,8 @@ pub struct Person {
     pub cash: f32, pub crooked: f32, pub civic: f32,
     /** a hot car cooling off on some quiet street */ pub stash: Option<usize>,
     pub car: Option<usize>, pub left_car: Option<usize>,
+    /// their car as they remember it (paint, plate), and the theft they have not noticed yet
+    pub robbed: Option<(Paint, u32, EventId)>,
     pub body: [f32; 6],
     pub partner: Option<usize>, pub friends: Vec<usize>,
     /// who, and the event that started it. None = the police in general
@@ -194,8 +196,10 @@ impl World {
             return;
         }
         let c = &self.cars[car];
-        let (desc, cause) = (format!("{} {}", c.paint.name(), c.body.name()), c.hot);
-        let truth = eyes::Sighting { colour: Some(c.paint), body: Some(c.body), plate: Some(c.plate), pos: self.map.spots[spot].pos, dir: DIRS[self.map.spots[spot].dir], lamp: Lamp::Day, rays: 0 };
+        // it may have a new colour and new plates by now. they are not to know that.
+        let (paint, plate, cause) = self.people[i].robbed.take().map_or((c.paint, c.plate, c.hot), |(p, n, e)| (p, n, Some(e)));
+        let desc = format!("{} {}", paint.name(), c.body.name());
+        let truth = eyes::Sighting { colour: Some(paint), body: Some(c.body), plate: Some(plate), pos: self.map.spots[spot].pos, dir: DIRS[self.map.spots[spot].dir], lamp: Lamp::Day, rays: 0 };
         let name = self.people[i].name.clone();
         let e = self.note(Note::Theft, truth.pos, cause, format!("{name} finds an empty parking spot where their {desc} was"));
         let p = &mut self.people[i];

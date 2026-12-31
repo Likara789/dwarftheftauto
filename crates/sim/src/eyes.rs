@@ -74,6 +74,7 @@ impl World {
             l[Lamp::Led as usize] = b[2];
             for &c in &self.moving {
                 let c = &self.cars[c];
+                if c.dark { continue; }
                 let r = p - c.pos;
                 let (d, h) = (r.len(), V2::from_angle(c.heading));
                 if d > 3.0 && d < 26.0 && r.dot(h) > 0.9 * d && self.map.clear(c.pos, p) {
@@ -93,7 +94,11 @@ impl World {
     /// `all` false skips lighting anything that is not a car. Nobody files a report about a wall.
     pub(crate) fn look(&self, v: &Viewer, all: bool) -> Vec<Ray> {
         let mut cars = vec![];
-        self.car_grid.near(v.pos, RANGE + 3.0, |c| if Some(c) != v.skip_car { cars.push(c) });
+        let front = V2::from_angle(v.facing);
+        self.car_grid.near(v.pos, RANGE + 3.0, |c| {
+            let r = self.cars[c].pos - v.pos;
+            if Some(c) != v.skip_car && r.len() < RANGE + 3.0 && (v.fov > 3.0 || r.dot(front) > -3.0) { cars.push(c) }
+        });
         let mut folk = vec![];
         self.foot_grid.near(v.pos, 35.0, |p| if p != v.skip_person { folk.push(p) });
         (0..RAYS).map(|i| {
@@ -105,7 +110,8 @@ impl World {
             for &c in &cars {
                 let car = &self.cars[c];
                 let (hl, hw, ..) = car.body.spec();
-                if (car.pos - v.pos).dot(d) < -3.0 { continue; }
+                let r = car.pos - v.pos;
+                if r.cross(d).abs() > 3.0 || r.dot(d) < -3.0 { continue; }
                 if let Some((t, bumper)) = ray_box(v.pos, d, car.pos, V2::from_angle(car.heading), hl, hw) {
                     if t < dist { dist = t; seen = Seen::Car { id: c, plate_side: bumper }; paint = car.paint; }
                 }

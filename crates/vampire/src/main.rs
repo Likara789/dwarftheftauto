@@ -36,7 +36,7 @@ fn snitch(w: &World) -> Option<usize> {
     w.looks.iter().find(|l| l.car == mine && l.window.is_none()).map(|l| l.who)
 }
 
-struct App { world: World, old: Ghost, win: Option<Win>, keys: HashSet<KeyCode>, act: bool, last: Instant, debt: f32, zoom: f32, eye: Option<usize>, auto: (Option<usize>, u64), full: bool, paused: bool, help: bool, fps: (u32, Instant) }
+struct App { world: World, old: Ghost, win: Option<Win>, keys: HashSet<KeyCode>, act: bool, lights: bool, last: Instant, debt: f32, zoom: f32, eye: Option<usize>, auto: (Option<usize>, u64), full: bool, paused: bool, help: bool, fps: (u32, Instant) }
 struct Win { window: Arc<Window>, surface: wgpu::Surface<'static>, conf: wgpu::SurfaceConfiguration, gpu: Gpu }
 
 impl App {
@@ -50,7 +50,7 @@ impl App {
         let mut input = Input {
             x: axis(on(&[KeyCode::KeyA, KeyCode::ArrowLeft]), on(&[KeyCode::KeyD, KeyCode::ArrowRight])),
             y: axis(on(&[KeyCode::KeyW, KeyCode::ArrowUp]), on(&[KeyCode::KeyS, KeyCode::ArrowDown])),
-            brake: on(&[KeyCode::Space]), sprint: on(&[KeyCode::ShiftLeft]), act: false,
+            brake: on(&[KeyCode::Space]), sprint: on(&[KeyCode::ShiftLeft]), act: false, lights: false,
         };
         if !self.paused { self.debt += dt * speed as f32; }
         let mut budget = 24;
@@ -58,6 +58,7 @@ impl App {
             self.debt -= sim::DT;
             budget -= 1;
             input.act = std::mem::take(&mut self.act);
+            input.lights = std::mem::take(&mut self.lights);
             self.old = Ghost::of(&self.world);
             self.world.step(input);
             if let Some(s) = snitch(&self.world) { self.auto = (Some(s), self.world.tick + 60); }
@@ -90,6 +91,7 @@ impl App {
     fn press(&mut self, k: KeyCode, el: &ActiveEventLoop) {
         match k {
             KeyCode::KeyF | KeyCode::Enter => self.act = true,
+            KeyCode::KeyL => self.lights = true,
             KeyCode::KeyV => self.full ^= true,
             KeyCode::KeyP => self.paused ^= true,
             KeyCode::KeyH => self.help ^= true,
@@ -161,7 +163,7 @@ fn shot(path: &str, a: &[String]) {
         for t in 0..n as u32 {
             let h = |c| k.contains(c) as u8 as f32;
             old = Ghost::of(&w);
-            w.step(Input { x: h('d') - h('a'), y: h('s') - h('w'), brake: k.contains('b'), sprint: k.contains('r'), act: k.contains('f') && t == 0 });
+            w.step(Input { x: h('d') - h('a'), y: h('s') - h('w'), brake: k.contains('b'), sprint: k.contains('r'), act: k.contains('f') && t == 0, lights: k.contains('l') && t == 0 });
             eye = snitch(&w).or(eye);
         }
     }
@@ -196,5 +198,5 @@ fn main() {
     let el = EventLoop::new().unwrap();
     el.set_control_flow(ControlFlow::Poll);
     let old = Ghost::of(&world);
-    el.run_app(&mut App { world, old, win: None, keys: HashSet::new(), act: false, last: Instant::now(), debt: 0.0, zoom: 16.0, eye: None, auto: (None, 0), full: false, paused: false, help: true, fps: (0, Instant::now()) }).unwrap();
+    el.run_app(&mut App { world, old, win: None, keys: HashSet::new(), act: false, lights: false, last: Instant::now(), debt: 0.0, zoom: 16.0, eye: None, auto: (None, 0), full: false, paused: false, help: true, fps: (0, Instant::now()) }).unwrap();
 }

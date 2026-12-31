@@ -28,7 +28,7 @@ impl World {
                     next: 5 * HOUR + r.below(1800) as u64, dest: home, path: vec![],
                     shirt: *r.pick(CAR_PAINTS), skin: *r.pick(&[Paint::SkinA, Paint::SkinB, Paint::SkinC]),
                     drunk: 0.0, cash: r.range(20.0, 1500.0), crooked: r.f().powi(3), civic: r.range(0.1, 1.0),
-                    stash: None, car: None, left_car: None, body: [1.0; 6], partner: None, friends: vec![], grudges: vec![],
+                    stash: None, robbed: None, car: None, left_car: None, body: [1.0; 6], partner: None, friends: vec![], grudges: vec![],
                     strikes: 0, why_late: None, jitter: v2(r.range(-0.6, 0.6), r.range(-0.6, 0.6)), until: 0, day_job: 0,
                 };
                 w.people.push(p);
@@ -82,7 +82,7 @@ impl World {
         self.cars.push(Car {
             pos: s.pos, vel: V2::default(), heading: DIRS[s.dir].angle(), body, paint, plate: self.next_plate, owner,
             spot: Some(spot), driver: None, way: VecDeque::new(), dest_spot: None, hot: None, police: false,
-            stuck: 0, throttle: 0.0, steer: 0.0, slide: false, flee: false, hold: 0, dents: 0,
+            stuck: 0, throttle: 0.0, steer: 0.0, slide: false, flee: false, dark: false, hold: 0, dents: 0,
         });
         self.cars.len() - 1
     }

@@ -86,7 +86,7 @@ pub fn drain(w: &World, old: &Ghost, k: &Look) -> Frame {
         if !vis(pos, 30.0) { continue; }
         let a = h0 + wrap(c.heading - h0) * k.alpha;
         let (hl, hw, ..) = c.body.spec();
-        let on = night && c.driver.is_some();
+        let on = night && c.driver.is_some() && !c.dark;
         f.rect(pos + v2(0.15, 0.25), v2(hl, hw), a, Paint::Black, FLAT, 0, [0.0, 0.0, 0.0, 0.4]);
         let braking = c.driver.is_some() && (c.throttle < -0.1 || c.vel.len() < 0.3);
         f.rect(pos, v2(hl, hw), a, c.paint, CAR, c.body as u32, [on as u8 as f32, braking as u8 as f32, c.police as u8 as f32, 1.0]);
@@ -226,7 +226,7 @@ fn hud(w: &World, k: &Look, f: &mut Frame) {
     }
     if let Some(e) = k.eye { eye(w, k, f, e); }
     if k.help {
-        for (i, s) in ["WASD move/drive   F take car / get out", "SPACE handbrake   SHIFT run", "TAB borrow someone's eyes   Q give them back", "V full lamp adaptation   T fast forward", "wheel zoom   P pause   H hide this"].iter().enumerate() {
+        for (i, s) in ["WASD move/drive   F take car / get out", "SPACE handbrake   SHIFT run   L headlights", "TAB borrow someone's eyes   Q give them back", "V full lamp adaptation   T fast forward", "wheel zoom   P pause   H hide this"].iter().enumerate() {
             f.text(sw - 16.0 - s.len() as f32 * 8.0, 18.0 + i as f32 * 14.0, 8.0, s, dim);
         }
     }
@@ -256,7 +256,8 @@ fn eye(w: &World, k: &Look, f: &mut Frame, who: usize) {
     let drunk = if p.drunk > 0.3 { ", drunk" } else { "" };
     f.text(x, y - 14.0, 8.0, &format!("{}{odd}{drunk}", p.name), [0.6, 1.0, 0.95, 1.0]);
     let mid = strip.iter().filter_map(|r| if let Seen::Car { id, .. } = r.seen { Some(id) } else { None }).fold(std::collections::BTreeMap::new(), |mut m, c| { *m.entry(c).or_insert(0) += 1; m });
-    if let Some((&c, _)) = mid.iter().max_by_key(|(_, n)| **n) {
+    let mine = w.player.and_then(|p| w.people[p].driving());
+    if let Some((&c, _)) = mid.iter().max_by_key(|(c, n)| (Some(**c) == mine, **n)) {
         if let Some(s) = w.describe(&v, &strip, c) { f.text(x, y + ph + 6.0, 8.0, &format!("\"{}\"", wording(s.colour.as_slice(), s.body, s.plate)), [0.6, 1.0, 0.95, 1.0]); }
     }
 }

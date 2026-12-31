@@ -31,7 +31,7 @@ pub enum Note { Theft, Witness, Report, Police, Innocent, Arrest, Work, Money, H
 
 /// The only way in from outside. The player is one more idiot with a steering wheel.
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
-pub struct Input { pub x: f32, pub y: f32, pub brake: bool, pub sprint: bool, pub act: bool }
+pub struct Input { pub x: f32, pub y: f32, pub brake: bool, pub sprint: bool, pub act: bool, pub lights: bool }
 
 pub struct World {
     pub seed: u64,

@@ -15,6 +15,8 @@ pub struct Car {
     pub stuck: u32,
     pub throttle: f32, pub steer: f32, pub slide: bool,
     pub flee: bool,
+    /// headlights off. good for crime, bad for pedestrians
+    pub dark: bool,
     /// pulled over until this tick
     pub hold: u64,
     pub dents: u32,
@@ -67,6 +69,8 @@ impl World {
         } else {
             self.note(Note::Theft, pos, cause, format!("{thief} smashes a window and takes {owner}'s {paint} {body}"))
         };
+        let owner = self.cars[car].owner;
+        if self.people[owner].car == Some(car) { self.people[owner].robbed = Some((self.cars[car].paint, self.cars[car].plate, e)); }
         self.cars[car].hot = Some(e);
         self.cars[car].hold = 0;
         self.enter(who, car);
@@ -115,6 +119,7 @@ impl World {
                 // a spun car takes a moment to restart
                 car.throttle = if car.hold > self.tick { 0.0 } else { -input.y };
                 car.steer = input.x;
+                car.dark ^= input.lights;
                 car.slide = input.brake;
             } else if !self.cars[c].police {
                 self.commute(c);

@@ -1,0 +1,36 @@
+# dwarf theft auto
+
+GTA with Dwarf Fortress brain damage. Rust. The sim runs alone; the renderer (`vampire`) only gets `&World`.
+
+    cargo run --release -p vampire            play (args: seed, start hour)
+    cargo run --release -p headless -- 3 1    three days, seed 1, nobody watching
+    cargo test --release                      crimes and consequences
+
+## rules
+- `sim` knows nothing about windows, GPUs or clocks. Same seed + same input = same city.
+- One tick is one game second, 1/20 real second. A day is 72 real minutes.
+- Colour is spectra, never RGB. `spectrum.rs` has the paint, lamp and eye curves; everything else is a table lookup.
+- No wanted level. Police know what was reported. `law.rs` may only read the truth inside `verdict` and at the scene of a chase.
+
+## 30 dec, first slice (while someone was in the bath)
+Start 22:10.
+- District: 36 blocks, 144 lots, ~950 people with homes, jobs, shifts, body parts, grudges, some colour blind.
+- Witnesses render a 128-ray 1D retina. Sodium kills hue with no special case: one wavelength, adapted eye, done.
+- Reports merge into cases. Cops scan with the same eyes, and stop innocent people in the wrong gray car.
+- Sharp officers work out which paints the lamp could have hidden and widen the search.
+- NPC thieves steal, stash, and get cars resprayed. Lost car -> late -> fired is wired up through event causes.
+- Cops used to stop 9.0m from suspects and need 8.0m to arrest. Zero arrests in history. Fixed.
+- Cops used to tailgate thieves until they parallel parked. Now there is a PIT manoeuvre.
+
+## known lies
+- Headlight beams shine through buildings on screen (the sim does check line of sight).
+- An officer in a chase recognises the car itself once they have lit it up.
+- Officers never sleep, eat or go home. Accurate, but unintentional.
+- Grudges are recorded and nobody acts on them yet.
+- Parked and turning NPC cars pass through each other.
+
+## next
+- Grudges that turn into something. That is where the stories are.
+- Respray shop for the player, and stealing clothes: witnesses should describe the thief too.
+- City council swaps sodium for LED, ruins your street.
+- Interiors.

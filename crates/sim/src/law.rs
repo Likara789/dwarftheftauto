@@ -286,7 +286,7 @@ impl World {
         c.vel = V2::default();
         c.hot = None;
         c.flee = false;
-        if self.people[owner].act != Act::Dead && Some(owner) != self.player { self.people[owner].car = Some(car); self.people[owner].left_car = Some(s); }
+        if self.people[owner].act != Act::Dead && Some(owner) != self.player { self.people[owner].car = Some(car); self.people[owner].left_car = Some(s); self.people[owner].robbed = None; }
     }
 
     fn chase(&mut self, u: usize) {
