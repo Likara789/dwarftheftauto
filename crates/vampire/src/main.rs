@@ -16,7 +16,9 @@ use winit::{
 fn view(w: &World, k: &Look, adapt: f32) -> View {
     let half = k.screen * (0.5 / k.zoom);
     let sun = w.sun();
-    View { cam: [k.cam.x, k.cam.y], half: [half.x, half.y], screen: [k.screen.x, k.screen.y], sun, time: w.tick as f32, adapt, exposure: 2.3 - 1.2 * sun, size: sim::map::SIZE, pad: 0.0 }
+    let mut shut = [0u32; 8];
+    for (i, f) in w.firms.iter().enumerate() { if f.as_ref().is_some_and(|f| f.closed) { shut[i / 32] |= 1 << (i % 32); } }
+    View { cam: [k.cam.x, k.cam.y], half: [half.x, half.y], screen: [k.screen.x, k.screen.y], sun, time: (w.tick % 72000) as f32 + k.alpha, adapt, exposure: 2.3 - 1.2 * sun, size: sim::map::SIZE, late: late(w), wet: w.wet(), rain: w.rain(), lens: LENS, pad: 0.0, shut }
 }
 /// Let the city live its day so there is something to steal.
 fn wake(seed: u64, hour: f32) -> World {

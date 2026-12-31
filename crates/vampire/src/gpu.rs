@@ -5,7 +5,7 @@ use wgpu::util::DeviceExt;
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct View { pub cam: [f32; 2], pub half: [f32; 2], pub screen: [f32; 2], pub sun: f32, pub time: f32, pub adapt: f32, pub exposure: f32, pub size: f32, pub pad: f32 }
+pub struct View { pub cam: [f32; 2], pub half: [f32; 2], pub screen: [f32; 2], pub sun: f32, pub time: f32, pub adapt: f32, pub exposure: f32, pub size: f32, pub late: f32, pub wet: f32, pub rain: f32, pub lens: f32, pub pad: f32, pub shut: [u32; 8] }
 
 pub struct Gpu {
     pub device: wgpu::Device, pub queue: wgpu::Queue,
@@ -29,6 +29,12 @@ impl Gpu {
         let storage = |d: &[u8]| device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: None, contents: d, usage: wgpu::BufferUsages::STORAGE });
         let t = tables();
         let (paint, white) = (storage(bytemuck::cast_slice(&t.paint)), storage(bytemuck::cast_slice(&t.white)));
+        // what a ray needs to know about a house: footprint, then height and wall paint
+        let houses: Vec<[f32; 8]> = w.map.buildings.iter().enumerate().map(|(i, b)| {
+            let t = sim::map::TILE;
+            [b.x as f32 * t, b.y as f32 * t, (b.x + b.w) as f32 * t, (b.y + b.h) as f32 * t, crate::paint::tall(i), crate::paint::wall_of(b.kind) as u32 as f32, 0.0, 0.0]
+        }).collect();
+        let houses = storage(bytemuck::cast_slice(&houses));
         let tex = |size: (u32, u32), format, data: &[u8]| {
             device.create_texture_with_data(&queue, &wgpu::TextureDescriptor {
                 label: None, size: wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: 1,
@@ -37,8 +43,14 @@ impl Gpu {
         };
         let lamps: Vec<u16> = w.map.lightmap.iter().flat_map(|l| [half(l[0]), half(l[1]), half(l[2]), 0]).collect();
         let lamps = tex((N as u32, N as u32), wgpu::TextureFormat::Rgba16Float, bytemuck::cast_slice(&lamps));
-        let tiles: Vec<u8> = w.map.tiles.iter().map(|t| *t as u8).collect();
-        let tiles = tex((N as u32, N as u32), wgpu::TextureFormat::R8Uint, &tiles);
+        // tile kind, house number + 1, lamp kind (and which way its odd metre goes)
+        let mut tiles: Vec<[u8; 4]> = w.map.tiles.iter().map(|t| [*t as u8, 0, 0, 0]).collect();
+        for (i, b) in w.map.buildings.iter().enumerate() {
+            if b.kind == sim::map::Kind::Park { continue; }
+            for y in b.y..b.y + b.h { for x in b.x..b.x + b.w { tiles[y * N + x][1] = i as u8 + 1; } }
+        }
+        for l in &w.map.lamps { tiles[sim::map::idx(l.pos)][2] = l.lamp as u8 - 1 + if l.pos.x as i32 % 2 == 1 { 4 } else { 0 }; }
+        let tiles = tex((N as u32, N as u32), wgpu::TextureFormat::Rgba8Uint, bytemuck::cast_slice(&tiles));
         let mut font = vec![0u8; 128 * 64];
         for (c, g) in font8x8::legacy::BASIC_LEGACY.iter().enumerate() {
             for (y, row) in g.iter().enumerate() { for x in 0..8 { font[(c / 16 * 8 + y) * 128 + c % 16 * 8 + x] = (row >> x & 1) * 255; } }
@@ -54,13 +66,13 @@ impl Gpu {
         let float = |filterable| wgpu::TextureSampleType::Float { filterable };
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &[
             e(0, buf(wgpu::BufferBindingType::Uniform)), e(1, buf(ro)), e(2, buf(ro)), e(3, tx(float(true))),
-            e(4, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)), e(5, tx(wgpu::TextureSampleType::Uint)), e(6, tx(float(false))),
+            e(4, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)), e(5, tx(wgpu::TextureSampleType::Uint)), e(6, tx(float(false))), e(7, buf(ro)),
         ] });
         let beam_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &[e(0, tx(float(false)))] });
         let r = |binding, resource| wgpu::BindGroupEntry { binding, resource };
         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &layout, entries: &[
             r(0, ubo.as_entire_binding()), r(1, paint.as_entire_binding()), r(2, white.as_entire_binding()), r(3, wgpu::BindingResource::TextureView(&lamps)),
-            r(4, wgpu::BindingResource::Sampler(&samp)), r(5, wgpu::BindingResource::TextureView(&tiles)), r(6, wgpu::BindingResource::TextureView(&font)),
+            r(4, wgpu::BindingResource::Sampler(&samp)), r(5, wgpu::BindingResource::TextureView(&tiles)), r(6, wgpu::BindingResource::TextureView(&font)), r(7, houses.as_entire_binding()),
         ] });
         let pipe = |groups: &[Option<&wgpu::BindGroupLayout>], fs: &str, format, blend| {
             let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: groups, immediate_size: 0 });

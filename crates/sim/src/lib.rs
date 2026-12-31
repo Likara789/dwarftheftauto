@@ -10,6 +10,7 @@ pub mod life;
 pub mod map;
 pub mod rng;
 pub mod spectrum;
+pub mod weather;
 pub mod wheels;
 mod birth;
 

@@ -38,7 +38,13 @@ Start 22:10, finish 22:34.
 - Revenge is a walk to somebody's door. Mostly shouting, sometimes a punch, a knife about once in never.
 - Massacre: fear makes half the city take 7 to 11 days instead of 1 to 4. Eight confrontations across three cities over the week after. Peaceful city: zero.
 
+## 30 dec, puddles
+- `weather.rs`: rain is a pure function of seed and time. No state, no effect on anyone's luck. Nobody minds getting wet yet.
+- Puddles are ray traced in `scene.wgsl`: march the tile grid, hit a house, reuse the same wall function the house uses. Lamps too.
+
 ## known lies
+- Puddles are seen from 13 m, not the camera's 60, and reflect 55% and up instead of 2%. Honest ones were blue paint.
+- Puddles reflect houses, lamps and sky, but not cars or people. Cars do not slide in the rain.
 - Headlight beams shine through buildings on screen (the sim does check line of sight).
 - An officer in a chase recognises the car itself once they have lit it up.
 - Officers never sleep, eat or go home. Accurate, but unintentional.

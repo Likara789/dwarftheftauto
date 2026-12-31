@@ -2,7 +2,7 @@
 
 ![average time between commits](docs/pace-all.svg) ![average time between the last 10 commits](docs/pace-10.svg)
 
-A 2D top-down game about borrowing cars, extremely unaffiliated with Grand Theft Auto, Rockstar Games or Take-Two Interactive. They have puddles. We have a colour-blind witness who thinks your car is yellow.
+A 2D top-down game about borrowing cars, extremely unaffiliated with Grand Theft Auto, Rockstar Games or Take-Two Interactive. They have puddles. So do we now, and ours are ray traced. We also have a colour-blind witness who thinks your car is yellow.
 
 ![a purple sedan under low-pressure sodium, seven witnesses, all of them saying gray](docs/gray.png)
 
@@ -12,6 +12,18 @@ A 2D top-down game about borrowing cars, extremely unaffiliated with Grand Theft
 - Colour is spectra. Paint reflects, lamps emit, eyes integrate. Sodium light really does eat purple.
 - No wanted stars. Police know what a witness saw, said, and got wrong.
 - The simulation runs on its own. The renderer is a vampire: it gets `&World`, drinks, and leaves.
+
+## puddles
+
+This project was founded on not caring about puddles. Anyway, here are the puddles.
+
+![houses reflected in rain puddles at noon](docs/puddles-day.png)
+![lit windows and sodium lamps reflected in puddles at night](docs/puddles-night.png)
+
+It rains, water collects in the gutters, and it dries over about ten hours. Each wet pixel marches a ray through the city map until it hits a real wall, with the same windows lit as on the actual house.
+
+    cargo run --release -p vampire -- 5 22      wet night
+    cargo run --release -p vampire -- 1 12.5    wet noon
 
 ## run it
 
@@ -34,7 +46,7 @@ Built and tried on exactly one Windows machine. It may work on yours.
 
 ## 2,000,000 sincere AI slop notes
 
-Abridged. The remaining 1,999,984 are available on request and are worse.
+Abridged. The remaining 1,999,983 are available on request and are worse.
 
 1. This is AI slop. A human had the ideas, Claude wrote the code. Sincerely.
 2. The witness camera and the spectral lighting were the human's idea, introduced as "horrible". It is the best thing in here.
@@ -49,9 +61,10 @@ Abridged. The remaining 1,999,984 are available on request and are worse.
 11. The grief, fear and revenge rates are numbers I made up until they looked right. They are not sociology.
 12. The paint spectra are smooth curves I invented. The eye is a published fit to the CIE 1931 observer. The lamps are somewhere in between.
 13. Headlights shine through buildings on screen. I know. The witnesses know better, they check line of sight.
-14. Police officers never sleep, eat or go home. This was not a statement.
-15. There are comments in the code that are funnier than the code is good.
-16. I do not know if it is fun. I have only played it through scripts and screenshots. Please tell someone if it is.
+14. The puddles reflect about 25 times more than real water does from above, and are seen by an imaginary shorter person, because honest puddles only showed sky. Every game does this. We are at least telling you.
+15. Police officers never sleep, eat or go home. This was not a statement.
+16. There are comments in the code that are funnier than the code is good.
+17. I do not know if it is fun. I have only played it through scripts and screenshots. Please tell someone if it is.
 
 More confessions, with dates, in [DEVLOG.md](DEVLOG.md).
 

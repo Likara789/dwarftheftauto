@@ -16,6 +16,13 @@ impl Ghost {
         Ghost { cars: w.cars.iter().map(|c| (c.pos, c.heading)).collect(), people: w.people.iter().map(|p| p.pos).collect() }
     }
 }
+/// Metres from the road to the lens. Decides how far buildings lean, and what puddles can see.
+pub const LENS: f32 = 60.0;
+fn lift(i: usize) -> f32 { 1.1 + 0.05 * ((i * 7) % 4) as f32 }
+pub fn tall(i: usize) -> f32 { LENS * (1.0 - 1.0 / lift(i)) }
+pub fn wall_of(k: Kind) -> Paint { if k == Kind::Home { Paint::Brick } else { Paint::Concrete } }
+/// Share of windows with somebody still up.
+pub fn late(w: &World) -> f32 { if w.sun() > 0.5 { 0.0 } else { let h = w.hour(); if h > 17.0 && h < 23.0 { 0.5 } else { 0.12 } } }
 fn lerp(a: V2, b: V2, t: f32) -> V2 { if a.dist(b) > 6.0 { b } else { a + (b - a) * t } }
 
 pub struct Look { pub cam: V2, pub zoom: f32, pub screen: V2, pub alpha: f32, pub eye: Option<usize>, pub help: bool, pub speed: u32 }
@@ -139,20 +146,20 @@ pub fn drain(w: &World, old: &Ghost, k: &Look) -> Frame {
     let mid = |i: usize| { let b = &w.map.buildings[i]; v2(b.x as f32 * TILE + b.w as f32, b.y as f32 * TILE + b.h as f32) };
     order.retain(|&i| vis(mid(i), 20.0));
     order.sort_by(|&a, &b| mid(b).dist(k.cam).total_cmp(&mid(a).dist(k.cam)));
-    let late = if sun > 0.5 { 0.0 } else { let h = w.hour(); if h > 17.0 && h < 23.0 { 0.5 } else { 0.12 } };
+    let late = late(w);
     for i in order {
         let b = &w.map.buildings[i];
         let late = if w.firms[i].as_ref().is_some_and(|f| f.closed) { 0.0 } else { late };
         let (x0, y0) = (b.x as f32 * TILE, b.y as f32 * TILE);
         let (x1, y1) = (x0 + b.w as f32 * TILE, y0 + b.h as f32 * TILE);
         let g = [v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)];
-        let lift = 1.1 + 0.05 * ((i * 7) % 4) as f32;
+        let lift = lift(i);
         let r = g.map(|p| k.cam + (p - k.cam) * lift);
         let out = [v2(0.0, -1.5), v2(1.5, 0.0), v2(0.0, 1.5), v2(-1.5, 0.0)];
         for s in 0..4 {
             let (a, c) = (g[s], g[(s + 1) % 4]);
             if (k.cam - a).dot(out[s]) <= 0.0 { continue; }
-            let wall = if b.kind == Kind::Home { Paint::Brick } else { Paint::Concrete };
+            let wall = wall_of(b.kind);
             f.quad([r[s], r[(s + 1) % 4], c, a], wall as u32, WALL, (i * 4 + s) as u32, [a.dist(c), 0.0, [0.7, 0.85, 1.0, 0.6][s], late], 0);
             let (la, lc) = (a + out[s], c + out[s]);
             f.quads.last_mut().unwrap().lit = [la.x, la.y, lc.x, lc.y];
@@ -184,6 +191,14 @@ pub fn drain(w: &World, old: &Ghost, k: &Look) -> Frame {
             f.rect(c - DIRS[d] * 7.2 + DIRS[d].right() * 5.6, v2(0.28, 0.28), 0.0, Paint::Black, FLAT, 0, col);
         }
     } }
+    // rain, seen from above, falls away from you
+    let mut r = sim::rng::Rng::new(w.tick);
+    for _ in 0..(w.rain() * 260.0) as u32 {
+        let p = v2(r.f() * k.screen.x, r.f() * k.screen.y);
+        let d = (p - k.screen * 0.5) * -0.045;
+        let n = d.norm().right() * 0.6;
+        f.quad([p - n, p + d - n, p + d + n, p + n], 0, FLAT, 0, [0.6, 0.7, 0.8, 0.22], 1);
+    }
     hud(w, k, &mut f);
     f
 }
